@@ -636,7 +636,7 @@ A partir desta versão existe **uma única implementação de cálculo** em `pon
 | `absence.js` | faltas, atrasos e justificativas |
 | `justification.js` | efeito dos 6 tipos de justificativa no dia |
 | `inconsistencies.js` | inconsistências configuráveis (atraso, falta, extra, banco, batida) |
-| `dsr.js` | DSR por média de HE, com feriados e desconto por faltas |
+| `dsr.js` | DSR em 2 dias (horas totais divididas), reflexo de HE em 1/6 (Portaria 2.041/2026), feriados e desconto por faltas |
 | `bank.js` | banco de horas: crédito, débito, ajuste, piso/teto e controle diário/mensal |
 | `calculator.js` | orquestração por dia e por período + memória de cálculo |
 | `afd.js` | parser/validador AFD Portaria 1510 (PIS) e 671 (CPF), tipos 3 e 7 |
@@ -653,8 +653,10 @@ A partir desta versão existe **uma única implementação de cálculo** em `pon
 - Justificativas: dia inteiro, período, horas, ajuste, banco e DSR, com CID/anexo.
 - Feriados: nacional/estadual/municipal/empresa, recorrente, cidade IBGE e
   aplicações combináveis.
-- DSR: média de HE por semana/mês, feriados e desconto por faltas; justificativa
-  com `protege_dsr` não desconta o DSR.
+- DSR (EC 141/2026 e Portaria MTE 2.041/2026): dois dias configuráveis em
+  `dsr.dias_semana`, horas totais em `dsr.horas_total` divididas entre os dias
+  (ex.: 07:00 → 03:30 + 03:30), reflexo de HE em 1/6 do total semanal,
+  feriados e desconto por faltas; justificativa com `protege_dsr` não desconta o DSR.
 - Banco de horas: piso/teto, multiplicador, primeira/última faixa, controle
   diário/mensal e relocação por justificativa.
 - Inconsistências: limites configuráveis, prioridade e cor.
@@ -676,7 +678,7 @@ A partir desta versão existe **uma única implementação de cálculo** em `pon
 - Separação de horas normais/noturnas e faixas de HE.
 - Escalas cíclicas/mensais.
 - Banco de horas com piso/teto, períodos, multiplicador e controle diário/mensal.
-- DSR com feriados e desconto por faltas.
+- DSR em 2 dias com horas divididas, reflexo de HE em 1/6, feriados e desconto por faltas.
 
 **EzPoint Web (RW Tech)**
 - Tipos de batida: original, incluído, desconsiderado e pré-assinalado.
@@ -707,7 +709,7 @@ Cobrem: dia normal, HE com faixas, tolerância CLT e simples, falta de dia
 inteiro, feriado, trabalho em folga, noturno, escala cíclica, DSR, banco
 (piso/teto), justificativas (6 tipos), proteção de DSR, inconsistências
 configuráveis e AFD 1510/671 (tipo 3, tipo 7, cabeçalho, empregado e trailer).
-São 61 checks.
+São 69 checks.
 
 ---
 

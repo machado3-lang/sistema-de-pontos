@@ -180,7 +180,24 @@ const periodoDSR = E.calcularPeriodo({
     { data, hora: '08:00' }, { data, hora: '12:00' }, { data, hora: '13:00' }, { data, hora: '19:00' },
   ]),
 });
-check('DSR 120 min', Math.round(periodoDSR.totais.totalDSR) === 120, periodoDSR.totais.totalDSR);
+check('DSR HE 1/6 do total semanal', Math.round(periodoDSR.totais.totalDSR) === 100, periodoDSR.totais.totalDSR);
+check('DSR HE distribuido no sabado', Math.round(periodoDSR.dsr.porData['2026-10-31']) === 50, periodoDSR.dsr.porData['2026-10-31']);
+check('DSR HE distribuido no domingo', Math.round(periodoDSR.dsr.porData['2026-11-01']) === 50, periodoDSR.dsr.porData['2026-11-01']);
+
+const paramsDsr5x2 = { dsr: { dias_semana: ['dom', 'sab'], horas_total: '07:00' } };
+const periodoDsr5x2 = E.calcularPeriodo({
+  funcionario: {}, doc: '12345678901', horario, params: paramsDsr5x2,
+  dataInicio: '2026-12-21', dataFim: '2026-12-27',
+  marcacoes: [],
+});
+const linhaDsrSab = periodoDsr5x2.linhas.find((l) => l.data === '2026-12-26');
+const linhaDsrDom = periodoDsr5x2.linhas.find((l) => l.data === '2026-12-27');
+check('DSR 5x2 sabado 03:30', linhaDsrSab.dsrDescansoMin === 210, linhaDsrSab.dsrDescansoMin);
+check('DSR 5x2 domingo 03:30', linhaDsrDom.dsrDescansoMin === 210, linhaDsrDom.dsrDescansoMin);
+check('DSR 5x2 total semanal 07:00', periodoDsr5x2.totais.totalDSRDescanso === 420, periodoDsr5x2.totais.totalDSRDescanso);
+
+const dsrSplitResto = E.calcularHorasDSRPorDia({ dias_semana: ['dom', 'sab'], horas_total: '07:01' });
+check('DSR divisao resto no primeiro dia', dsrSplitResto.valores[0].minutos === 211 && dsrSplitResto.valores[1].minutos === 210, dsrSplitResto.valores);
 
 const periodoBanco = E.calcularPeriodo({
   funcionario: {}, doc: '12345678901', horario,

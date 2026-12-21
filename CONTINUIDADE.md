@@ -1032,8 +1032,7 @@ O cálculo usa o mesmo motor e as mesmas justificativas da apuração
   `teste-idface/` (05/11/2026), ainda não versionados. Próximo passo segue a
   seção 28: aplicar migrations 009–013 no Railway e validar a importação desses
   AFDs conforme `GUIA_TESTE_AFD.md`.
-- Verificado em 21/12/2026: `npm run test:engine` (61 checks OK) e
-  `npm run build` OK.
+- Verificado em 21/12/2026: `npm run test:engine` e `npm run build` OK.
 
 ---
 
@@ -1053,3 +1052,32 @@ O cálculo usa o mesmo motor e as mesmas justificativas da apuração
   - Apuração, Relatórios e `calcularTodos` resolvem os parâmetros pelo
     `parametro_id` do horário do funcionário (fallback: primeiro parâmetro).
 - Smoke test da API ganhou o check "vincular parâmetro ao horário".
+
+---
+
+## 31. DSR em 2 dias e reflexo de HE em 1/6 (21/12/2026)
+
+Conforme EC 141/2026 e Portaria MTE 2.041/2026 (art. 4º e art. 11, §§ 1º, 4º,
+5º e 7º):
+
+- Parâmetros (`params.dsr`):
+  - `dias_semana`: dois dias do DSR, na ordem (padrão `['dom','sab']`);
+  - `horas_total`: total semanal de DSR em `HH:MM` (ex.: 42h ÷ 6 = `07:00`);
+  - o total é dividido automaticamente entre os dias configurados (07:00 →
+    03:30 + 03:30); sobra de minutos vai para o primeiro dia;
+  - `percentual_sobre_he` incide sobre o reflexo legal de 1/6 das HE;
+  - `modulo_calc_dsr` segue semanal (segunda a domingo) por padrão.
+- Motor:
+  - `dsrDescansoMin`: horas de descanso creditadas em cada dia de DSR;
+  - `dsrMin`: reflexo de HE = `totalHE_semanal / 6` (não mais
+    `médiaHE × dias de descanso`), distribuído entre os dias de DSR;
+  - feriado que coincide com DSR conta uma vez (não acumula);
+  - totais novos: `totalDSRDescanso` e `totalDSR` (reflexo).
+- Frontend:
+  - **Cadastros → Parâmetros → DSR**: selects de 1º/2º dia do DSR, campo de
+    horas totais com prévia da divisão (ex.: `Domingo: 03:30 + Sábado: 03:30`);
+  - **Apuração**: colunas **DSR** (horas de descanso do dia) e **DSR s/ HE**
+    (reflexo);
+  - **Relatórios/Espelho**: colunas **DSR** e **DSR s/ HE**; AEJ tipo 07
+    considera os dias de DSR configurados.
+- Testes do motor: 69 checks OK (inclui 07:00 → 03:30 + 03:30 e HE em 1/6).

@@ -98,9 +98,15 @@ export const DEFAULT_PARAMS = {
     interjornada_minutos: 660,
   },
   dsr: {
+    // Dois dias de repouso semanal (EC 141/2026). Ordem: 1º e 2º dia.
+    dias_semana: ['dom', 'sab'],
+    // Horas totais de DSR na semana (ex.: 42h / 6 = "07:00").
+    // O total é dividido automaticamente entre os dias configurados.
+    horas_total: '',
+    // Percentual sobre o reflexo legal de 1/6 das horas extras (Portaria 2.041/2026, art. 11, § 7º).
     percentual_sobre_he: 100,
     inclui_feriados: true,
-    modulo_calc_dsr: 'media_he', // 'media_he' | 'mensal'
+    modulo_calc_dsr: 'media_he', // 'media_he' (semanal) | 'mensal'
     descontar_faltas: true,
     faltas_para_perder_dsr: 5,
   },

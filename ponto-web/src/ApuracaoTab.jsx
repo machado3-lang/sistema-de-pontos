@@ -240,6 +240,7 @@ export default function ApuracaoTab({ usuario }) {
           adicionalNoturno: l.adicionalNoturno,
           toleranciaAplicada: l.toleranciaMin,
           dsrMin: l.dsrMin,
+          dsrDescansoMin: l.dsrDescansoMin,
           bancoMin: l.bancoMin,
         };
       }
@@ -317,6 +318,8 @@ export default function ApuracaoTab({ usuario }) {
           abonoMin: info.abonoMin || 0,
           ajusteMin: info.ajusteMin || 0,
           protegeDSR: !!info.protegeDSR,
+          dsrMin: info.dsrMin || 0,
+          dsrDescansoMin: info.dsrDescansoMin || 0,
           justificativas: info.justificativas || [],
           tipoHora: info.tipoHora, percentualHE: info.percentualHE || 0,
           extraFaixa1: info.extraFaixa1 || 0, extraFaixa2: info.extraFaixa2 || 0,
@@ -585,6 +588,7 @@ export default function ApuracaoTab({ usuario }) {
                     <th>Atraso</th>
                     <th>Extra</th>
                     <th>DSR</th>
+                    <th>DSR s/ HE</th>
                     <th>Banco</th>
                     <th>Status</th>
                     <th>Justif.</th>
@@ -592,7 +596,7 @@ export default function ApuracaoTab({ usuario }) {
                 </thead>
                 <tbody>
                   {linhasGrade.length === 0 ? (
-                    <tr><td colSpan={13} style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-muted)' }}>Nenhum dia no período.</td></tr>
+                    <tr><td colSpan={14} style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-muted)' }}>Nenhum dia no período.</td></tr>
                   ) : linhasGrade.map((p) => {
                     const trabalhado = p.total_minutos || 0;
                     const previsto = p.carga_esperada || 0;
@@ -618,6 +622,7 @@ export default function ApuracaoTab({ usuario }) {
                         <td>{formatMinutos(p.horasNoturnas || 0)}</td>
                         <td style={{ color: atraso > 0 ? 'var(--danger)' : 'var(--text-muted)' }}>{formatMinutos(atraso)}</td>
                         <td style={{ color: (p.extraMin || 0) > 0 ? 'var(--warning)' : 'var(--text-muted)' }}>{formatMinutos(p.extraMin || 0)}</td>
+                        <td>{formatMinutos(p.dsrDescansoMin || p.dsrMin || 0)}</td>
                         <td>{formatMinutos(p.dsrMin || 0)}</td>
                         <td>{formatMinutos(p.bancoMin || 0)}</td>
                         <td>

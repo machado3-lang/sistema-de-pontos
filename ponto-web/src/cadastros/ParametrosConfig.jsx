@@ -1,6 +1,44 @@
 import { useState } from 'react';
 import { Clock, Moon, Sun, AlertTriangle, Calendar, Percent, X, Save } from 'lucide-react';
 
+const DIAS_SEMANA = [
+  ['dom', 'Domingo'],
+  ['seg', 'Segunda'],
+  ['ter', 'Terça'],
+  ['qua', 'Quarta'],
+  ['qui', 'Quinta'],
+  ['sex', 'Sexta'],
+  ['sab', 'Sábado'],
+];
+
+const parseHoraMin = (valor) => {
+  const [h, m] = String(valor || '').split(':').map(Number);
+  return (h || 0) * 60 + (m || 0);
+};
+
+const formatMin = (min) => {
+  const n = Math.max(0, Math.round(min || 0));
+  return `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
+};
+
+function mergeConfig(base, extra) {
+  const out = JSON.parse(JSON.stringify(base));
+  for (const [chave, valor] of Object.entries(extra || {})) {
+    if (
+      out[chave] && typeof out[chave] === 'object' && !Array.isArray(out[chave])
+      && valor && typeof valor === 'object' && !Array.isArray(valor)
+    ) {
+      out[chave] = { ...out[chave], ...valor };
+    } else {
+      out[chave] = valor;
+    }
+  }
+  if (out.dsr && !['media_he', 'mensal'].includes(out.dsr.modulo_calc_dsr)) {
+    out.dsr.modulo_calc_dsr = 'media_he';
+  }
+  return out;
+}
+
 const CONFIG_PADRAO = {
   noturno: {
     percentual_adicional: 20,
@@ -34,9 +72,13 @@ const CONFIG_PADRAO = {
     tolerancia_intervalo_minutos: 0,
   },
   dsr: {
+    dias_semana: ['dom', 'sab'],
+    horas_total: '',
     percentual_sobre_he: 100,
     inclui_feriados: true,
-    modulo_calc_dsr: 'media_he', // 'media_he' | 'fixo'
+    modulo_calc_dsr: 'media_he', // 'media_he' | 'mensal'
+    descontar_faltas: true,
+    faltas_para_perder_dsr: 5,
   },
 };
 
@@ -108,18 +150,89 @@ const SECOES = [
   },
   {
     chave: 'dsr', titulo: 'DSR — Descanso Semanal Remunerado',
-    descricao: 'Cálculo do DSR sobre horas extras conforme Lei 605/49.',
+    descricao: 'Dias e horas de descanso (EC 141/2026 e Portaria MTE 2.041/2026). O total semanal é dividido automaticamente entre os dias de DSR. O reflexo das horas extras corresponde a 1/6 do total semanal.',
     icone: <Percent size={18} />,
     campos: [
-      { chave: 'percentual_sobre_he', label: '% DSR sobre Hora Extra', tipo: 'percent', min: 0, max: 200, sufixo: '%' },
-      { chave: 'modulo_calc_dsr', label: 'Base de Cálculo do DSR', tipo: 'select', opcoes: [['media_he', 'Média de Horas Extras'], ['fixo', 'Valor Fixo']] },
-      { chave: 'inclui_feriados', label: 'Incluir Feriados no Cálculo do DSR', tipo: 'toggle' },
+      { chave: 'dias_semana', label: 'Dias de DSR na semana', tipo: 'dias_semana' },
+      { chave: 'horas_total', label: 'Horas de DSR (total semanal)', tipo: 'horas_dsr' },
+      { chave: 'percentual_sobre_he', label: '% sobre reflexo de HE (1/6 = 100%)', tipo: 'percent', min: 0, max: 200, sufixo: '%' },
+      { chave: 'modulo_calc_dsr', label: 'Apuração do Reflexo de HE', tipo: 'select', opcoes: [['media_he', 'Semanal (segunda a domingo)'], ['mensal', 'Mensal']] },
+      { chave: 'inclui_feriados', label: 'Incluir Feriados nos Dias de DSR', tipo: 'toggle' },
+      { chave: 'descontar_faltas', label: 'Descontar Reflexo por Faltas', tipo: 'toggle' },
+      { chave: 'faltas_para_perder_dsr', label: 'Faltas na semana para zerar reflexo', tipo: 'number', min: 0, max: 30, sufixo: 'faltas', depende: 'descontar_faltas' },
     ],
   },
 ];
 
-function Campo({ secao, campo, config, onChange }) {
+function Campo({ secao, campo, config, onChange, onChangeDiasDsr }) {
   const inputStyle = { padding: '0.4rem 0.6rem', fontSize: '0.85rem', width: '80px', textAlign: 'center' };
+
+  if (campo.tipo === 'dias_semana') {
+    const atuais = Array.isArray(config[secao]?.dias_semana) ? config[secao].dias_semana : ['dom', 'sab'];
+    const primeiro = atuais[0] || 'dom';
+    const segundo = atuais[1] || '';
+    const repetido = Boolean(segundo && primeiro === segundo);
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', fontSize: '0.85rem' }}>
+        <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', alignItems: 'center' }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-secondary)' }}>
+            1º dia do DSR
+            <select className="form-input" value={primeiro} onChange={e => onChangeDiasDsr(0, e.target.value)} style={{ ...inputStyle, width: '120px' }}>
+              {DIAS_SEMANA.map(([valor, label]) => <option key={valor} value={valor}>{label}</option>)}
+            </select>
+          </label>
+          <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-secondary)' }}>
+            2º dia do DSR
+            <select className="form-input" value={segundo} onChange={e => onChangeDiasDsr(1, e.target.value)} style={{ ...inputStyle, width: '120px' }}>
+              <option value="">Sem 2º dia</option>
+              {DIAS_SEMANA.map(([valor, label]) => <option key={valor} value={valor}>{label}</option>)}
+            </select>
+          </label>
+        </div>
+        {repetido && (
+          <span style={{ fontSize: '0.75rem', color: 'var(--danger)' }}>
+            Escolha dias diferentes para o 1º e o 2º DSR.
+          </span>
+        )}
+      </div>
+    );
+  }
+
+  if (campo.tipo === 'horas_dsr') {
+    const valor = config[secao]?.horas_total || '';
+    const atuais = Array.isArray(config[secao]?.dias_semana) ? config[secao].dias_semana : ['dom', 'sab'];
+    const dias = [...new Set(atuais.filter(Boolean))];
+    const totalMin = parseHoraMin(valor);
+    const base = dias.length > 0 ? Math.floor(totalMin / dias.length) : 0;
+    let resto = dias.length > 0 ? totalMin % dias.length : 0;
+    const partes = dias.map((dia) => {
+      const extra = resto > 0 ? 1 : 0;
+      if (resto > 0) resto -= 1;
+      const label = DIAS_SEMANA.find(([v]) => v === dia)?.[1] || dia;
+      return `${label}: ${formatMin(base + extra)}`;
+    });
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', fontSize: '0.85rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <span style={{ color: 'var(--text-secondary)', minWidth: '120px' }}>{campo.label}</span>
+          <input
+            type="time"
+            className="form-input"
+            value={valor}
+            onChange={e => onChange(secao, campo.chave, null, e.target.value)}
+            style={{ ...inputStyle, width: '110px' }}
+          />
+          <span style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>HH:MM</span>
+        </div>
+        <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', paddingLeft: '128px' }}>
+          Informe a jornada semanal ÷ 6 (ex.: 42h → 07:00).
+          {totalMin > 0 && dias.length > 0 && (
+            <> Divisão: <strong style={{ color: 'var(--text-secondary)' }}>{partes.join(' + ')}</strong> (total {formatMin(totalMin)}).</>
+          )}
+        </span>
+      </div>
+    );
+  }
 
   if (campo.sub) {
     const obj = config[secao]?.[campo.chave] || {};
@@ -189,7 +302,7 @@ function Campo({ secao, campo, config, onChange }) {
 }
 
 export default function ParametrosConfig({ initialConfig, nome, onSave, onVoltar }) {
-  const [config, setConfig] = useState(() => initialConfig || CONFIG_PADRAO);
+  const [config, setConfig] = useState(() => mergeConfig(CONFIG_PADRAO, initialConfig));
   const [salvo, setSalvo] = useState(false);
   const [abaAtiva, setAbaAtiva] = useState(SECOES[0].chave);
 
@@ -206,6 +319,15 @@ export default function ParametrosConfig({ initialConfig, nome, onSave, onVoltar
     setSalvo(false);
   };
 
+  const handleDiasDsr = (indice, valor) => {
+    setConfig(prev => {
+      const atuais = Array.isArray(prev.dsr?.dias_semana) ? [...prev.dsr.dias_semana] : ['dom', 'sab'];
+      atuais[indice] = valor;
+      return { ...prev, dsr: { ...prev.dsr, dias_semana: atuais } };
+    });
+    setSalvo(false);
+  };
+
   const handleSalvar = () => {
     if (onSave) onSave(config);
     setSalvo(true);
@@ -213,8 +335,9 @@ export default function ParametrosConfig({ initialConfig, nome, onSave, onVoltar
   };
 
   const handleResetar = () => {
-    setConfig(CONFIG_PADRAO);
-    if (onSave) onSave(CONFIG_PADRAO);
+    const padrao = JSON.parse(JSON.stringify(CONFIG_PADRAO));
+    setConfig(padrao);
+    if (onSave) onSave(padrao);
     setSalvo(true);
     setTimeout(() => setSalvo(false), 3000);
   };
@@ -260,7 +383,7 @@ export default function ParametrosConfig({ initialConfig, nome, onSave, onVoltar
               <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '1rem' }}>{s.descricao}</p>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
                 {camposVisiveis.map(c => (
-                  <Campo key={c.chave} secao={s.chave} campo={c} config={config} onChange={handleChange} />
+                  <Campo key={c.chave} secao={s.chave} campo={c} config={config} onChange={handleChange} onChangeDiasDsr={handleDiasDsr} />
                 ))}
               </div>
             </div>

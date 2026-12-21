@@ -72,7 +72,7 @@ const linha = calcularDia({
 | `toleranciaMin`, `toleranciaAplicada` | tolerância aplicada |
 | `intervaloPrevistoMin`, `intervaloRealMin`, `intervaloFaltanteMin` | intervalos |
 | `ocorrencias`, `memoria` | auditoria |
-| `dsrMin`, `bancoMin` | preenchidos no período |
+| `dsrMin`, `dsrDescansoMin`, `bancoMin` | preenchidos no período (`dsrDescansoMin` = horas de descanso do dia; `dsrMin` = reflexo de HE) |
 | `total_minutos`, `total_formatado` | compatibilidade com a UI antiga |
 
 ### `calcularPeriodo(input)`
@@ -110,13 +110,17 @@ const resultado = calcularPeriodo({
   totais: {
     totalPrevisto, totalTrabalhado, totalNormais, totalExtra,
     totalFalta, totalFaltaJustificada, totalNoturno, totalNoturnoRelogio,
-    totalDSR, totalAtraso, totalTolerancia, totalExtraDiurno,
+    totalDSR, totalDSRDescanso, totalAtraso, totalTolerancia, totalExtraDiurno,
     totalExtraNoturno, totalIntervaloFaltante, totalAbono, totalAjuste,
     saldo, saldoAjustado, bancoSaldoFinal,
     // compatibilidade:
     totalEsp, totalTrab, totalHE, totalNot
   },
-  dsr: { dsrMin, porData, detalhes },
+  dsr: {
+    dsrMin, porData, detalhes,        // reflexo de HE (1/6 do total semanal)
+    dsrDescansoMin, descansoPorData,  // horas de descanso por dia de DSR
+    horasPorDia, diasConfigurados,
+  },
   banco: { ativo, saldoInicial, creditoMin, debitoMin, ajusteMin, saldoFinal, porData }
 }
 ```
@@ -199,7 +203,7 @@ import {
 - `faltas_atrasos`: tolerância, DSR, falta somente dia inteiro.
 - `clt_art58`: método, limites por batida/dia, janela de casamento.
 - `intervalo`: intrajornada, tolerância, interjornada.
-- `dsr`: percentual, feriados, módulo, desconto por faltas.
+- `dsr`: `dias_semana` (dois dias do DSR), `horas_total` (total semanal dividido entre os dias), percentual sobre o reflexo de 1/6 das HE, feriados, módulo e desconto por faltas.
 
 ## Como adicionar uma regra
 
@@ -216,7 +220,7 @@ cd ponto-web
 npm run test:engine
 ```
 
-Cobrem: dia normal, HE com faixas, tolerância CLT e simples, falta de dia inteiro, feriado, trabalho em folga, noturno, escala cíclica, DSR, banco (piso/teto), justificativas (6 tipos), proteção de DSR, inconsistências configuráveis e AFD 1510/671 (tipo 3, tipo 7, cabeçalho, empregado e trailer). São 61 checks.
+Cobrem: dia normal, HE com faixas, tolerância CLT e simples, falta de dia inteiro, feriado, trabalho em folga, noturno, escala cíclica, DSR (2 dias, horas divididas e reflexo de HE em 1/6), banco (piso/teto), justificativas (6 tipos), proteção de DSR, inconsistências configuráveis e AFD 1510/671 (tipo 3, tipo 7, cabeçalho, empregado e trailer). São 69 checks.
 
 ## Compatibilidade
 

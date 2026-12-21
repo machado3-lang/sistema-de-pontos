@@ -98,6 +98,7 @@ function calcDSR(periodo, params) {
   const totalHE = linhas.reduce((acc, l) => acc + l.extraMin, 0);
   return {
     dsrMinutos: res.dsrMin,
+    dsrDescansoMinutos: res.dsrDescansoMin,
     mediaHE: diasUteis > 0 ? totalHE / diasUteis : 0,
     totalHE,
     diasUteis,

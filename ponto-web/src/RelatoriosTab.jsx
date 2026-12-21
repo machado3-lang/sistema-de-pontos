@@ -38,6 +38,7 @@ const COLUNAS = [
   { key: 'falta', label: 'Falta', padrão: false },
   { key: 'noturno', label: 'Noturno', padrão: true },
   { key: 'dsr', label: 'DSR', padrão: false },
+  { key: 'dsrHE', label: 'DSR s/ HE', padrão: false },
   { key: 'banco', label: 'Banco Horas', padrão: false },
   { key: 'tolerancia', label: 'Tolerância', padrão: false },
   { key: 'obs', label: 'Obs', padrão: true },
@@ -116,6 +117,7 @@ function gerarLinhasFunc(doc, func, marcacoes, horarios, dataInicio, dataFim, co
       adicionalNoturno: l.adicionalNoturno,
       toleranciaAplicada: l.toleranciaMin,
       dsrMin: l.dsrMin,
+      dsrDescansoMin: l.dsrDescansoMin,
       bancoMin: l.bancoMin,
       saldoDiaMin: l.saldoDiaMin,
       abonoMin: l.abonoMin,
@@ -131,6 +133,7 @@ function gerarLinhasFunc(doc, func, marcacoes, horarios, dataInicio, dataFim, co
     totalFalta: resultado.totais.totalFalta,
     totalNot: resultado.totais.totalNot,
     totalDSR: resultado.totais.totalDSR,
+    totalDSRDescanso: resultado.totais.totalDSRDescanso,
     saldo: resultado.totais.saldo,
   };
 }
@@ -684,7 +687,7 @@ export default function RelatoriosTab({ usuario }) {
       }
       for (const l of calculado.linhas) {
         if (l.descartado) continue;
-        if (l.dsrMin > 0) {
+        if ((l.dsrDescansoMin || 0) > 0 || l.dsrMin > 0) {
           lines.push(p(['07', String(vinculoId), '1', l.dateStr, '', '']));
           counts['07']++;
         }
@@ -757,7 +760,11 @@ export default function RelatoriosTab({ usuario }) {
         : '—';
       case 'falta': return l.debitoMin > 0 ? formatMinutos(l.debitoMin) : (l.descartado ? 'FALTA' : '—');
       case 'noturno': return l.horasNoturnas > 0 ? `${formatMinutos(l.horasNoturnas)} (${l.adicionalNoturno}%)` : '—';
-      case 'dsr': return l.dsrMin > 0 ? formatMinutos(l.dsrMin) : '—';
+      case 'dsr': {
+        const valor = l.dsrDescansoMin || l.dsrMin;
+        return valor > 0 ? formatMinutos(valor) : '—';
+      }
+      case 'dsrHE': return l.dsrMin > 0 ? formatMinutos(l.dsrMin) : '—';
       case 'banco': return l.bancoMin !== 0 ? formatMinutos(l.bancoMin) : '—';
       case 'tolerancia': return l.toleranciaAplicada > 0 ? formatMinutos(l.toleranciaAplicada) : '—';
       case 'obs': {

@@ -261,6 +261,7 @@ export function calcularDia({
     total_minutos: tol.trabalhadoMin,
     total_formatado: totalFormatado,
     dsrMin: 0,
+    dsrDescansoMin: 0,
     bancoMin: 0,
   };
 }
@@ -371,7 +372,10 @@ export function calcularPeriodo({
 
   // DSR
   const dsr = calcularDSR({ linhas, params: paramsNorm, feriados });
-  for (const l of linhas) l.dsrMin = dsr.porData[l.data] || 0;
+  for (const l of linhas) {
+    l.dsrMin = dsr.porData[l.data] || 0;
+    l.dsrDescansoMin = dsr.descansoPorData[l.data] || 0;
+  }
 
   // Banco de horas
   const banco = calcularBanco({ linhas, params: paramsNorm, saldoInicial: bancoSaldoInicial });
@@ -409,6 +413,7 @@ export function resumirLinhas(linhas = [], banco = null) {
     totalNoturno: 0,
     totalNoturnoRelogio: 0,
     totalDSR: 0,
+    totalDSRDescanso: 0,
     totalAtraso: 0,
     totalTolerancia: 0,
     totalExtraDiurno: 0,
@@ -428,6 +433,7 @@ export function resumirLinhas(linhas = [], banco = null) {
     t.totalNoturno += l.noturnoMin || 0;
     t.totalNoturnoRelogio += l.noturnoRelogioMin || 0;
     t.totalDSR += l.dsrMin || 0;
+    t.totalDSRDescanso += l.dsrDescansoMin || 0;
     t.totalAtraso += l.atrasoMin || 0;
     t.totalTolerancia += l.toleranciaMin || 0;
     t.totalExtraDiurno += l.extraDiurnoMin || 0;
@@ -448,6 +454,7 @@ export function resumirLinhas(linhas = [], banco = null) {
     totalHE: t.totalExtra,
     totalNot: t.totalNoturno,
     totalDSR: t.totalDSR,
+    totalDSRDescanso: t.totalDSRDescanso,
   };
 }
 
