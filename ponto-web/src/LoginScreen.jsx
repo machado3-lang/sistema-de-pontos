@@ -59,8 +59,8 @@ export default function LoginScreen({ onLogin }) {
             <Clock size={42} style={{ color: '#0066cc', marginRight: 10 }} />
           <span style={{ fontSize: '2.8rem', fontWeight: 700 }}>
             <span style={{ color: '#e62e2e' }}>M</span>
-            <span style={{ color: '#00b359' }}>ulti</span>
-            <span style={{ color: '#e62e2e' }}>P</span>
+            <span style={{ color: '#00b359' }}>ulticom</span>
+            <span style={{ color: '#e62e2e', marginLeft: '0.3em' }}>P</span>
             <span style={{ background: 'linear-gradient(135deg, #0066cc, #00b359)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>onto</span>
           </span>
           </div>

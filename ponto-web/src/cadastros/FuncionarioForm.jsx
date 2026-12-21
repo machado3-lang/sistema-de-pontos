@@ -10,7 +10,7 @@ import { useToast } from '../components/Toast';
 
 export default function FuncionarioForm({
   form, setForm,
-  empresas, horarios, departamentos, setDepartamentos, cargos, setCargos, parametrosSets,
+  empresas, horarios, departamentos, setDepartamentos, cargos, setCargos,
   isEdit, editandoId,
   histHorarios, setHistHorarios,
   handleSalvarFuncionario, handleAtualizarFuncionario,
@@ -509,19 +509,6 @@ export default function FuncionarioForm({
                 value={form.data_inicio || ''}
                 onChange={e => setForm({ ...form, data_inicio: e.target.value })}
               />
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-              <label style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Parâmetro</label>
-              <select
-                className="form-input"
-                value={form.parametro_id || ''}
-                onChange={e => setForm({ ...form, parametro_id: e.target.value })}
-              >
-                <option value="">Selecione...</option>
-                {(parametrosSets || []).map(p => (
-                  <option key={p.id} value={p.id}>{p.nome}</option>
-                ))}
-              </select>
             </div>
           </div>
           {isEdit && histHorarios && histHorarios.length > 0 && (

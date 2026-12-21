@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { Plus, X, Save, Edit2, Trash2, Clock, Calendar, formatMinutos, calcMinutos, DIAS_SEMANA, TIPOS_JORNADA } from './CadastrosUtils';
 import { criarHorario, atualizarHorario, excluirHorario } from '../data/pontoData';
 
-function TableList({ horarios, setSubTab, resetHorForm, handleEditarHorario, handleExcluirHorario, calcCargaSemanal }) {
+function TableList({ horarios, setSubTab, resetHorForm, handleEditarHorario, handleExcluirHorario, calcCargaSemanal, parametrosSets }) {
   const [searchTerm, setSearchTerm] = useState('');
   const [filtroAtivo, setFiltroAtivo] = useState('todos');
+  const nomeParametro = (id) => (parametrosSets || []).find(p => String(p.id) === String(id))?.nome || '—';
   const filtrados = horarios.filter(h => {
     if (filtroAtivo === 'ativos') { if (h.ativo === false) return false; }
     if (filtroAtivo === 'inativos') { if (h.ativo !== false) return false; }
@@ -54,6 +55,7 @@ function TableList({ horarios, setSubTab, resetHorForm, handleEditarHorario, han
               <tr>
                 <th>Nome</th>
                 <th>Tipo</th>
+                <th>Parâmetro</th>
                 <th>Dias</th>
                 <th>Carga p/ dia</th>
                 <th>Comp.</th>
@@ -63,7 +65,7 @@ function TableList({ horarios, setSubTab, resetHorForm, handleEditarHorario, han
             </thead>
             <tbody>
               {filtrados.length === 0 ? (
-                <tr><td colSpan="7" style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-muted)' }}>Nenhum horário encontrado</td></tr>
+                <tr><td colSpan="8" style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-muted)' }}>Nenhum horário encontrado</td></tr>
               ) : (
                 filtrados.map(h => {
                   const diasAtivos = h.dias ? DIAS_SEMANA.filter(d => h.dias[d.key]?.ativo).length : 0;
@@ -75,6 +77,7 @@ function TableList({ horarios, setSubTab, resetHorForm, handleEditarHorario, han
                     <tr key={h.id}>
                       <td><strong>{h.nome}</strong></td>
                       <td><span style={badgeStyle(h.tipo)}>{h.tipo}</span></td>
+                      <td style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>{nomeParametro(h.parametro_id)}</td>
                       <td style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>{diasLabel}</td>
                       <td style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>{cargaStr}</td>
                       <td style={{ fontSize: '0.85rem', color: h.compensacao_semanal ? 'var(--success)' : 'var(--text-muted)' }}>{compStr}</td>
@@ -108,7 +111,7 @@ function HorarioForm({
   handleSalvarHorario, handleAtualizarHorario,
   toggleDia, toggleCompDia, addPeriodo, removePeriodo, updatePeriodo,
   toggleDiaEscalaTipo, updateDiaEscala, addPeriodoEscala, removePeriodoEscala, updatePeriodoEscala, toggleModoPeriodosEscala, toggleCompEscala,
-  calcCargaSemanal, DIAS_SEMANA, TIPOS_JORNADA, formatMinutos, calcMinutos
+  calcCargaSemanal, DIAS_SEMANA, TIPOS_JORNADA, formatMinutos, calcMinutos, parametrosSets
 }) {
   const isEdit = editandoHorId !== null;
   const ehNoturno = horForm.tipo === 'Turno Noturno';
@@ -356,6 +359,22 @@ function HorarioForm({
             </div>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '1.5rem', marginTop: '1rem' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+              <label style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Parâmetro</label>
+              <select
+                className="form-input"
+                value={horForm.parametro_id || ''}
+                onChange={e => setHorForm(prev => ({ ...prev, parametro_id: e.target.value }))}
+              >
+                <option value="">Padrão do sistema</option>
+                {(parametrosSets || []).map(p => (
+                  <option key={p.id} value={p.id}>{p.nome}</option>
+                ))}
+              </select>
+              <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                Parâmetros usados no cálculo de quem segue este horário.
+              </span>
+            </div>
             {ehNoturno && (
               <>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
@@ -433,13 +452,13 @@ function HorarioForm({
   );
 }
 
-export default function HorarioSection({ horarios, setHorarios, subTab, setSubTab }) {
+export default function HorarioSection({ horarios, setHorarios, subTab, setSubTab, parametrosSets = [] }) {
   const [editandoHorId, setEditandoHorId] = useState(null);
   const eventualPadrao = { carga_diaria: '08:00', periodos: [{ entrada: '08:00', saida: '12:00' }, { entrada: '13:00', saida: '17:00' }], modo_periodos: true, comp: false };
 
   const [horForm, setHorForm] = useState({
     nome: '', tipo: 'Fixa', ativo: true, compensacao_semanal: false,
-    adicional_noturno: '', hora_reduzida: false,
+    adicional_noturno: '', hora_reduzida: false, parametro_id: '',
     considerar_feriado_dia_normal: false,
     qtd_dias_escala: 7, data_inicio_escala: '',
     dias_escala: Array.from({ length: 7 }, (_, i) => ({
@@ -459,7 +478,7 @@ export default function HorarioSection({ horarios, setHorarios, subTab, setSubTa
   const resetHorForm = () => {
     setHorForm({
       nome: '', tipo: 'Fixa', ativo: true, compensacao_semanal: false,
-      adicional_noturno: '', hora_reduzida: false,
+      adicional_noturno: '', hora_reduzida: false, parametro_id: '',
       considerar_feriado_dia_normal: false,
       qtd_dias_escala: 7, data_inicio_escala: '',
       dias_escala: Array.from({ length: 7 }, (_, i) => ({
@@ -496,6 +515,7 @@ export default function HorarioSection({ horarios, setHorarios, subTab, setSubTa
       compensacao_semanal: hor.compensacao_semanal || false,
       adicional_noturno: hor.adicional_noturno || '',
       hora_reduzida: hor.hora_reduzida || false,
+      parametro_id: hor.parametro_id || '',
       considerar_feriado_dia_normal: hor.considerar_feriado_dia_normal || false,
       qtd_dias_escala: hor.qtd_dias_escala || 7,
       data_inicio_escala: hor.data_inicio_escala || '',
@@ -649,7 +669,7 @@ export default function HorarioSection({ horarios, setHorarios, subTab, setSubTa
     });
   };
 
-  if (subTab === 'horarios') return <TableList horarios={horarios} setSubTab={setSubTab} resetHorForm={resetHorForm} handleEditarHorario={handleEditarHorario} handleExcluirHorario={handleExcluirHorario} calcCargaSemanal={calcCargaSemanal} />;
-  if (subTab === 'novo_horario' || subTab === 'editar_horario') return <HorarioForm horForm={horForm} setHorForm={setHorForm} editandoHorId={editandoHorId} setSubTab={setSubTab} resetHorForm={resetHorForm} handleSalvarHorario={handleSalvarHorario} handleAtualizarHorario={handleAtualizarHorario} toggleDia={toggleDia} toggleCompDia={toggleCompDia} addPeriodo={addPeriodo} removePeriodo={removePeriodo} updatePeriodo={updatePeriodo} toggleDiaEscalaTipo={toggleDiaEscalaTipo} updateDiaEscala={updateDiaEscala} addPeriodoEscala={addPeriodoEscala} removePeriodoEscala={removePeriodoEscala} updatePeriodoEscala={updatePeriodoEscala} toggleModoPeriodosEscala={toggleModoPeriodosEscala} toggleCompEscala={toggleCompEscala} calcCargaSemanal={calcCargaSemanal} DIAS_SEMANA={DIAS_SEMANA} TIPOS_JORNADA={TIPOS_JORNADA} formatMinutos={formatMinutos} calcMinutos={calcMinutos} />;
+  if (subTab === 'horarios') return <TableList horarios={horarios} setSubTab={setSubTab} resetHorForm={resetHorForm} handleEditarHorario={handleEditarHorario} handleExcluirHorario={handleExcluirHorario} calcCargaSemanal={calcCargaSemanal} parametrosSets={parametrosSets} />;
+  if (subTab === 'novo_horario' || subTab === 'editar_horario') return <HorarioForm horForm={horForm} setHorForm={setHorForm} editandoHorId={editandoHorId} setSubTab={setSubTab} resetHorForm={resetHorForm} handleSalvarHorario={handleSalvarHorario} handleAtualizarHorario={handleAtualizarHorario} toggleDia={toggleDia} toggleCompDia={toggleCompDia} addPeriodo={addPeriodo} removePeriodo={removePeriodo} updatePeriodo={updatePeriodo} toggleDiaEscalaTipo={toggleDiaEscalaTipo} updateDiaEscala={updateDiaEscala} addPeriodoEscala={addPeriodoEscala} removePeriodoEscala={removePeriodoEscala} updatePeriodoEscala={updatePeriodoEscala} toggleModoPeriodosEscala={toggleModoPeriodosEscala} toggleCompEscala={toggleCompEscala} calcCargaSemanal={calcCargaSemanal} DIAS_SEMANA={DIAS_SEMANA} TIPOS_JORNADA={TIPOS_JORNADA} formatMinutos={formatMinutos} calcMinutos={calcMinutos} parametrosSets={parametrosSets} />;
   return null;
 }

@@ -42,7 +42,7 @@ export default function CadastrosTab({ usuario }) {
   const [form, setForm] = useState({
     nome: '', cpf: '', pis: '', senha: '', matricula: '', folha: '', foto: '',
     empresa_id: '', data_admissao: '', departamento: '', cargo: '', horario_id: '',
-    parametro_id: '', data_inicio: '', ativo: true, data_demissao: '', motivo_demissao: '',
+    data_inicio: '', ativo: true, data_demissao: '', motivo_demissao: '',
     cidade: '', uf: '', cidade_ibge: ''
   });
 
@@ -54,7 +54,6 @@ export default function CadastrosTab({ usuario }) {
       departamento: f.departamento_id || '',
       cargo: f.cargo_id || '',
       horario_id: f.horario_id || '',
-      parametro_id: f.parametro_id || '',
       foto: f.foto || '',
       ativo: f.ativo !== false,
     };
@@ -86,7 +85,7 @@ export default function CadastrosTab({ usuario }) {
   useEffect(() => { carregarDadosBase(); }, []);
 
   const resetForm = () => {
-    setForm({ nome: '', cpf: '', pis: '', senha: '', matricula: '', folha: '', foto: '', empresa_id: '', data_admissao: '', departamento: '', cargo: '', horario_id: '', parametro_id: '', data_inicio: '', ativo: true, data_demissao: '', motivo_demissao: '', cidade: '', uf: '', cidade_ibge: '' });
+    setForm({ nome: '', cpf: '', pis: '', senha: '', matricula: '', folha: '', foto: '', empresa_id: '', data_admissao: '', departamento: '', cargo: '', horario_id: '', data_inicio: '', ativo: true, data_demissao: '', motivo_demissao: '', cidade: '', uf: '', cidade_ibge: '' });
     setEditandoId(null);
     setHistHorarios([]);
   };
@@ -110,7 +109,6 @@ export default function CadastrosTab({ usuario }) {
       departamento_id: isUUID(form.departamento) ? form.departamento : null,
       cargo_id: isUUID(form.cargo) ? form.cargo : null,
       horario_id: isUUID(form.horario_id) ? form.horario_id : null,
-      parametro_id: isUUID(form.parametro_id) ? form.parametro_id : null,
     };
     if (isUUID(form.empresa_id)) dados.empresa_id = form.empresa_id;
     if (form.senha) dados.senha = form.senha;
@@ -137,7 +135,7 @@ export default function CadastrosTab({ usuario }) {
   };
 
   const handleEditarFuncionario = async (func) => {
-    setForm({ nome: func.nome || '', cpf: func.cpf || '', pis: func.pis || '', senha: '', matricula: func.matricula || '', folha: func.folha || '', foto: func.foto || '', empresa_id: func.empresa_id || '', data_admissao: func.data_admissao || '', departamento: func.departamento || '', cargo: func.cargo || '', horario_id: func.horario_id || '', parametro_id: func.parametro_id || '', data_inicio: func.data_inicio || '', ativo: func.ativo !== false, data_demissao: func.data_demissao || '', motivo_demissao: func.motivo_demissao || '', cidade: func.cidade || '', uf: func.uf || '', cidade_ibge: func.cidade_ibge || '' });
+    setForm({ nome: func.nome || '', cpf: func.cpf || '', pis: func.pis || '', senha: '', matricula: func.matricula || '', folha: func.folha || '', foto: func.foto || '', empresa_id: func.empresa_id || '', data_admissao: func.data_admissao || '', departamento: func.departamento || '', cargo: func.cargo || '', horario_id: func.horario_id || '', data_inicio: func.data_inicio || '', ativo: func.ativo !== false, data_demissao: func.data_demissao || '', motivo_demissao: func.motivo_demissao || '', cidade: func.cidade || '', uf: func.uf || '', cidade_ibge: func.cidade_ibge || '' });
     setEditandoId(func.id);
     setSubTab('editar_func');
     try {
@@ -220,10 +218,10 @@ export default function CadastrosTab({ usuario }) {
       {(subTab === 'lista_func' || subTab === 'novo_func' || subTab === 'editar_func') && (subTab === 'lista_func' ? (
         <FuncionarioLista funcionarios={funcionarios} loading={loading} searchTerm={searchTerm} setSearchTerm={setSearchTerm} departamentos={departamentos} cargos={cargos} empresas={empresas} handleEditarFuncionario={handleEditarFuncionario} setSubTab={setSubTab} filtroAtivo={filtroAtivo} setFiltroAtivo={setFiltroAtivo} handleExcluirFuncionario={handleExcluirFuncionario} podeEditar={podeEditar} />
       ) : (
-        <FuncionarioForm form={form} setForm={setForm} empresas={empresas} horarios={horarios} departamentos={departamentos} setDepartamentos={setDepartamentos} cargos={cargos} setCargos={setCargos} parametrosSets={parametrosSets} isEdit={subTab === 'editar_func'} editandoId={editandoId} histHorarios={histHorarios} setHistHorarios={setHistHorarios} handleSalvarFuncionario={handleSalvarFuncionario} handleAtualizarFuncionario={handleAtualizarFuncionario} cpfError={cpfError} setCpfError={setCpfError} onCancel={handleCancel} />
+        <FuncionarioForm form={form} setForm={setForm} empresas={empresas} horarios={horarios} departamentos={departamentos} setDepartamentos={setDepartamentos} cargos={cargos} setCargos={setCargos} isEdit={subTab === 'editar_func'} editandoId={editandoId} histHorarios={histHorarios} setHistHorarios={setHistHorarios} handleSalvarFuncionario={handleSalvarFuncionario} handleAtualizarFuncionario={handleAtualizarFuncionario} cpfError={cpfError} setCpfError={setCpfError} onCancel={handleCancel} />
       ))}
       {(subTab === 'empresas' || subTab === 'nova_empresa' || subTab === 'editar_empresa') && <EmpresaSection empresas={empresas} setEmpresas={setEmpresas} subTab={subTab} setSubTab={setSubTab} funcionarios={funcionarios} />}
-      {(subTab === 'horarios' || subTab === 'novo_horario' || subTab === 'editar_horario') && <HorarioSection horarios={horarios} setHorarios={setHorarios} subTab={subTab} setSubTab={setSubTab} />}
+      {(subTab === 'horarios' || subTab === 'novo_horario' || subTab === 'editar_horario') && <HorarioSection horarios={horarios} setHorarios={setHorarios} subTab={subTab} setSubTab={setSubTab} parametrosSets={parametrosSets} />}
       {(subTab === 'departamentos' || subTab === 'cargos') && <AuxiliaresSection subTab={subTab} departamentos={departamentos} setDepartamentos={setDepartamentos} cargos={cargos} setCargos={setCargos} parametros={[]} setParametros={() => {}} funcionarios={funcionarios} podeEditar={podeEditar} />}
       {subTab === 'parametros' && <ParametrosSection onVoltar={() => setSubTab('lista_func')} />}
       {subTab === 'feriados' && <FeriadosSection podeEditar={podeEditar} />}

@@ -1,4 +1,4 @@
-# MultiPonto — Gestão de Ponto Eletrônico
+# Multicom Ponto — Gestão de Ponto Eletrônico
 
 Sistema de ponto eletrônico compatível com as **Portarias 1510 (PIS)** e **671 (CPF)** do MTP, com apuração, banco de horas, DSR, integração com REPs iDClass/iDFace e app mobile.
 

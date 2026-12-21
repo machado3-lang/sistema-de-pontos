@@ -1,8 +1,8 @@
-# Pontos Web - Documentação do Sistema
+# Multicom Ponto - Documentação do Sistema
 
 ## Visão Geral
 
-**Pontos Web** (também identificado como "Multicom Ponto") é um sistema web para gestão de ponto eletrônico de funcionários, desenvolvido com foco no tratamento de batidas offline e conformidade com as portarias trabalhistas brasileiras.
+**Multicom Ponto** é um sistema web para gestão de ponto eletrônico de funcionários, desenvolvido com foco no tratamento de batidas offline e conformidade com as portarias trabalhistas brasileiras.
 
 ### Tecnologias
 

@@ -62,7 +62,7 @@ O RHiD permite cadastrar tipos de inconsistência com:
 
 ---
 
-## 2. Modelo proposto para o MultiPonto
+## 2. Modelo proposto para o Multicom Ponto
 
 ### 2.1 Local de trabalho (resolve cidade A × cidade B)
 

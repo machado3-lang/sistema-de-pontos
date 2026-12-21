@@ -1,6 +1,6 @@
 # Motor de Cálculo — Referência Rápida
 
-Fonte única de cálculo do MultiPonto. Tudo em JavaScript puro (sem React), reutilizável no navegador e, futuramente, no backend.
+Fonte única de cálculo do Multicom Ponto. Tudo em JavaScript puro (sem React), reutilizável no navegador e, futuramente, no backend.
 
 ## Fluxo
 

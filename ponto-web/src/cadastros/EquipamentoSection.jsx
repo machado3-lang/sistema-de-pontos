@@ -514,7 +514,7 @@ function EquipamentoForm({ form, setForm, editandoId, setSubTab, resetForm, hand
                 <Globe size={16} /> 4. Servidor Push (coleta em tempo real)
               </h4>
               <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '1rem' }}>
-                Configure o iDFace para enviar marcações automaticamente para o servidor MultiPonto.
+                Configure o iDFace para enviar marcações automaticamente para o servidor Multicom Ponto.
               </p>
               <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
                 <button onClick={() => handleConfigurarPush(form)} disabled={configurandoPush || !repInfo} style={{

@@ -1,23 +1,23 @@
-# Integração MultiPonto ↔ IZCLOUD
+# Integração Multicom Ponto ↔ IZCLOUD
 
-O backend do MultiPonto roda no **Railway** e não alcança REPs na rede local
+O backend do Multicom Ponto roda no **Railway** e não alcança REPs na rede local
 (`192.168.x.x`). O **IZCLOUD** faz a ponte: roda na rede do REP e expõe um
-**relay HTTP autenticado** que o MultiPonto consome.
+**relay HTTP autenticado** que o Multicom Ponto consome.
 
 ```
 ┌──────────────┐     HTTPS      ┌──────────────┐     HTTP(S)     ┌─────────┐
-│  MultiPonto  │ ─────────────► │   IZCLOUD    │ ──────────────► │   REP   │
+│  Multicom Ponto  │ ─────────────► │   IZCLOUD    │ ──────────────► │   REP   │
 │  (Railway)   │  POST /relay   │ (rede local) │  IP direto      │ iDClass │
 └──────────────┘                └──────────────┘                 └─────────┘
 ```
 
-O MultiPonto já está preparado: quando `IZCLOUD_URL` está definido, **todas** as
+O Multicom Ponto já está preparado: quando `IZCLOUD_URL` está definido, **todas** as
 chamadas de proxy (`/api/reps/proxy/*`) passam pelo relay. Sem a variável, ele
 conecta direto no IP do REP (modo usado em desenvolvimento/on-premises).
 
 ---
 
-## Variáveis de ambiente (MultiPonto)
+## Variáveis de ambiente (Multicom Ponto)
 
 | Variável | Obrigatória | Descrição |
 |---|---|---|
@@ -66,7 +66,7 @@ Content-Type: application/json
 |---|---|---|
 | `host` | string | IP/host do REP na rede local |
 | `port` | number | Porta (443/80 para iDClass, conforme o equipamento) |
-| `protocol` | `"http"` \| `"https"` | O MultiPonto tenta HTTPS e cai para HTTP |
+| `protocol` | `"http"` \| `"https"` | O Multicom Ponto tenta HTTPS e cai para HTTP |
 | `path` | string | Caminho FCGI, ex.: `/login.fcgi?session=...` |
 | `method` | string | Hoje sempre `POST` |
 | `headers` | object | Repassar ao REP |
@@ -92,7 +92,7 @@ Content-Type: application/json
 | `body` | string? | Corpo em texto |
 | `body_base64` | string? | Corpo binário (quando aplicável) |
 
-**Erros:** responder `4xx/5xx` com `{ "error": "..." }`. O MultiPonto propaga a
+**Erros:** responder `4xx/5xx` com `{ "error": "..." }`. O Multicom Ponto propaga a
 mensagem para o frontend.
 
 ---
@@ -158,7 +158,7 @@ Resposta esperada do REP (dentro de `body`):
 
 ### Opção 1 — modo direto (backend local)
 
-Sem `IZCLOUD_URL`, o MultiPonto conecta direto no IP do REP. Funciona se o
+Sem `IZCLOUD_URL`, o Multicom Ponto conecta direto no IP do REP. Funciona se o
 backend estiver na mesma rede (Docker local).
 
 ```bash
@@ -217,7 +217,7 @@ http.createServer(async (req, res) => {
 }).listen(4100, () => console.log('relay de teste em :4100'));
 ```
 
-Depois, no MultiPonto:
+Depois, no Multicom Ponto:
 
 ```
 IZCLOUD_URL=http://localhost:4100

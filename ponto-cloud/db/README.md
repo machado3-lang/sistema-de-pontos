@@ -46,6 +46,7 @@ railway run env ADMIN_EMAIL=... ADMIN_PASSWORD=... npm run seed:admin
 
 - `cpf_cnpj` e `cpf` devem ser armazenados **somente com dígitos**.
 - `horarios.config` e `parametros.config` são `jsonb` (mesma estrutura do frontend).
+- `horarios.parametro_id` vincula o horário ao parâmetro usado no cálculo (o funcionário herda pelo horário).
 - Todas as tabelas de domínio têm `empresa_id` para isolamento multiempresa.
 - `marcacoes.hora` é `time`; `marcacoes.data` é `date`.
 - `correcoes.batidas_manuais` é `time[]`.

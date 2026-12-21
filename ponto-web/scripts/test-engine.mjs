@@ -275,6 +275,22 @@ const periodoBancoPiso = E.calcularPeriodo({
 });
 check('banco respeita piso 0', Math.round(periodoBancoPiso.banco.saldoFinal) === 0, periodoBancoPiso.banco.saldoFinal);
 
+const horarioComParametro = { ...horario, id: 99, parametro_id: 'p1' };
+const todosComParametroNoHorario = E.calcularTodos({
+  funcionarios: [{ id: 'f1', cpf: '12345678901', horario_id: 99 }],
+  horarios: [horarioComParametro],
+  parametrosMap: { p1: { clt_art58: { metodo: 'simples', tolerancia_entrada_minutos: 10, tolerancia_saida_minutos: 10 } } },
+  marcacoes: [
+    { data: '2026-10-30', hora: '08:15' },
+    { data: '2026-10-30', hora: '12:00' },
+    { data: '2026-10-30', hora: '13:00' },
+    { data: '2026-10-30', hora: '17:00' },
+  ],
+  dataInicio: '2026-10-30',
+  dataFim: '2026-10-30',
+});
+check('parametro resolvido pelo horario', todosComParametroNoHorario[0].linhas[0].toleranciaMin === 10, todosComParametroNoHorario[0].linhas[0].toleranciaMin);
+
 console.log(falhas === 0 ? '\nTODOS OS TESTES PASSARAM' : `\n${falhas} TESTE(S) FALHARAM`);
 process.exit(falhas === 0 ? 0 : 1);
 

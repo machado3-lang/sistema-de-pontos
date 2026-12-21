@@ -13,7 +13,7 @@ Este documento é o **ponto de retomada**. Ele resume o que foi feito, o que est
 
 ## 1. Resumo executivo
 
-O MultiPonto está em produção no **Railway + PostgreSQL**, com autenticação própria,
+O Multicom Ponto está em produção no **Railway + PostgreSQL**, com autenticação própria,
 frontend servido pelo backend e dados de negócio no banco (não mais no navegador).
 
 **Estado em 04/11/2026:**
@@ -653,10 +653,10 @@ OK: reabrir período
 O iDClass 1510 só aceita IP direto; o iDFace aceita push, mas a importação de
 funcionários exige o caminho inverso.
 
-**Solução escolhida:** o MultiPonto consome o **IZCLOUD** (nuvem própria em
+**Solução escolhida:** o Multicom Ponto consome o **IZCLOUD** (nuvem própria em
 desenvolvimento) como relay HTTP para alcançar o REP.
 
-### Entregue no MultiPonto
+### Entregue no Multicom Ponto
 
 - `ponto-cloud/rep-relay.js`:
   - com `IZCLOUD_URL`: envia `POST {IZCLOUD_URL}/relay` com Bearer token;
@@ -1016,3 +1016,40 @@ O cálculo usa o mesmo motor e as mesmas justificativas da apuração
 - `aej_texto.txt`, `afd_texto.txt`, `afd_1510_texto.txt` — leiautes oficiais.
 - Commits recentes: motivos/AEJ, justificativas no motor, inconsistências,
   parser AFD, trailer 1510/671, importação AFD e AEJ tipo 07.
+
+---
+
+## 29. Retomada — renomeação para Multicom Ponto (21/12/2026)
+
+- O sistema passou a se chamar **Multicom Ponto** (antes MultiPonto / Pontos Web).
+- Renomeado em: marca da tela de login, título da página (`index.html`),
+  AEJ (registro tipo 08), textos de equipamentos, documentação e comentários
+  das migrations.
+- Pendente de confirmação: e-mail de contato do AEJ ainda é
+  `contato@multiponto.com` (`RelatoriosTab.jsx`).
+- **Último marco registrado:** 04/11/2026 (commit `85d917c`, seção 28).
+- **Indício de onde parou:** há arquivos reais de AFD/AFDT/ACJEF do iDFace em
+  `teste-idface/` (05/11/2026), ainda não versionados. Próximo passo segue a
+  seção 28: aplicar migrations 009–013 no Railway e validar a importação desses
+  AFDs conforme `GUIA_TESTE_AFD.md`.
+- Verificado em 21/12/2026: `npm run test:engine` (61 checks OK) e
+  `npm run build` OK.
+
+---
+
+## 30. Parâmetro vinculado ao horário (21/12/2026)
+
+- O vínculo de parâmetros saiu do funcionário e passou para o **horário**.
+- Migration `014_parametro_no_horario.sql`:
+  - adiciona `horarios.parametro_id` (FK para `parametros`);
+  - copia para cada horário o parâmetro mais usado pelos funcionários
+    vinculados (ou o "Padrão" da empresa);
+  - remove `funcionarios.parametro_id`.
+- Backend: `/api/horarios` aceita `parametro_id`; funcionários não recebem mais
+  `parametro_id`.
+- Frontend:
+  - **Cadastros → Horários** tem o campo **Parâmetro** e a coluna na listagem;
+  - **Cadastros → Funcionários** não exibe mais o campo Parâmetro;
+  - Apuração, Relatórios e `calcularTodos` resolvem os parâmetros pelo
+    `parametro_id` do horário do funcionário (fallback: primeiro parâmetro).
+- Smoke test da API ganhou o check "vincular parâmetro ao horário".

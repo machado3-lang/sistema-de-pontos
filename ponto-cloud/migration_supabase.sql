@@ -1,5 +1,5 @@
 -- ============================================================================
--- MultiPonto — Migration de segurança
+-- Multicom Ponto — Migration de segurança
 -- Execute no SQL Editor do Supabase (ou via SUPABASE_DB_URL no backend).
 -- É idempotente: pode ser executada mais de uma vez.
 -- ============================================================================

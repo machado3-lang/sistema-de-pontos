@@ -470,7 +470,7 @@ export function calcularTodos({
   return (funcionarios || []).map((f) => {
     const doc = String(f.cpf || '').replace(/\D/g, '') || String(f.pis || '').replace(/\D/g, '');
     const horario = (horarios || []).find((h) => String(h.id) === String(f.horario_id));
-    const params = parametrosMap[String(f.parametro_id)] || parametrosMap['_default'] || {};
+    const params = parametrosMap[String(horario?.parametro_id)] || parametrosMap['_default'] || {};
     const minhas = (marcacoes || []).filter((m) => {
       const cpf = String(m.cpf || '').replace(/\D/g, '');
       const pis = String(m.pis || '').replace(/\D/g, '');

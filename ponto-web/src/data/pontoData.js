@@ -91,6 +91,7 @@ export function horarioParaBanco(horario) {
     nome: horario.nome,
     tipo: horario.tipo || 'Fixa',
     ativo: horario.ativo !== false,
+    parametro_id: horario.parametro_id || null,
     config,
   };
 }

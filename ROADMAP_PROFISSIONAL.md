@@ -1,4 +1,4 @@
-# Roadmap Profissional — MultiPonto
+# Roadmap Profissional — Multicom Ponto
 
 Análise de lacunas e plano para levar o sistema ao nível de **RHiD (Control iD)**, **Secullum Ponto Web** e **EzPoint Web (RW Tech)**.
 
@@ -46,7 +46,7 @@ Data: 03/11/2026
 
 ## 2. Comparativo com os três sistemas
 
-| Capacidade | MultiPonto hoje | RHiD | Secullum | EzPoint |
+| Capacidade | Multicom Ponto hoje | RHiD | Secullum | EzPoint |
 |---|---|---|---|---|
 | Motor de cálculo completo | ✅ bom | ✅ | ✅ | ✅ |
 | Banco de horas (piso/teto/período) | ✅ motor + UI | ✅ | ✅ | ✅ |

@@ -225,6 +225,15 @@ try {
   }
   ok('listar parâmetros');
 
+  const horarioComParam = await req('PUT', `/api/horarios/${horario.id}`, {
+    token,
+    body: { parametro_id: parametro.id },
+  });
+  if (horarioComParam.parametro_id !== parametro.id) {
+    throw new Error('parâmetro não vinculado ao horário');
+  }
+  ok('vincular parâmetro ao horário');
+
   equipamento = await req('POST', '/api/equipamentos', {
     token,
     body: {

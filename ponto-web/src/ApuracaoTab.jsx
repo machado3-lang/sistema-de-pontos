@@ -164,7 +164,7 @@ export default function ApuracaoTab({ usuario }) {
     for (const doc of docs) {
       const func = funcMap[doc] || { nome: `Func. ${doc.slice(0, 4)}...`, cpf: doc };
       const horario = horarios.find(h => String(h.id) === String(func?.horario_id));
-      const params = parametrosMap[String(func?.parametro_id)] || parametrosMap['_default'] || {};
+      const params = parametrosMap[String(horario?.parametro_id)] || parametrosMap['_default'] || {};
 
       const jornadas = {};
       for (const ex of jornadaExcecoes) {

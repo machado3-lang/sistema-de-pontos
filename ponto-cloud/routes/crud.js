@@ -479,7 +479,6 @@ function funcionariosRouter() {
         departamento_id: body.departamento_id || null,
         cargo_id: body.cargo_id || null,
         horario_id: body.horario_id || null,
-        parametro_id: body.parametro_id || null,
         data_inicio: body.data_inicio || null,
         ativo: body.ativo !== false,
       };
@@ -507,7 +506,7 @@ function funcionariosRouter() {
       const simples = [
         'nome', 'matricula', 'folha', 'foto', 'cidade', 'uf', 'cidade_ibge', 'data_admissao', 'data_demissao',
         'motivo_demissao', 'departamento_id', 'cargo_id', 'horario_id',
-        'parametro_id', 'data_inicio', 'ativo',
+        'data_inicio', 'ativo',
       ];
       for (const c of simples) if (body[c] !== undefined) data[c] = body[c];
 
@@ -1581,7 +1580,7 @@ export function createCadastrosRouter() {
   }));
   router.use('/horarios', simpleCrud({
     table: 'horarios',
-    columns: ['nome', 'tipo', 'config', 'ativo'],
+    columns: ['nome', 'tipo', 'config', 'ativo', 'parametro_id'],
     orderBy: 'nome ASC',
   }));
   router.use('/parametros', simpleCrud({

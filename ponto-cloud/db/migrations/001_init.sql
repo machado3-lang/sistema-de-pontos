@@ -1,5 +1,5 @@
 -- ============================================================================
--- MultiPonto — Schema inicial PostgreSQL (Railway)
+-- Multicom Ponto — Schema inicial PostgreSQL (Railway)
 -- Execute em um banco vazio: psql "$DATABASE_URL" -f db/migrations/001_init.sql
 -- ============================================================================
 

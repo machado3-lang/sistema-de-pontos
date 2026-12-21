@@ -1,4 +1,4 @@
-# MultiPonto — Sistema de Gestão de Ponto Eletrônico
+# Multicom Ponto — Sistema de Gestão de Ponto Eletrônico
 
 ## Visão Geral
 
@@ -418,6 +418,11 @@ ordem por `npm run migrate`:
 | `011_jornada_excecoes.sql` | jornada eventual por dia |
 | `012_motivos_correcao.sql` | catálogo de motivos + motivo em marcações descartadas |
 | `013_inconsistencias.sql` | tipos de inconsistência configuráveis |
+| `014_parametro_no_horario.sql` | `horarios.parametro_id` (parâmetro vinculado ao horário), backfill e remoção de `funcionarios.parametro_id` |
+
+Parâmetros são cadastrados separadamente e vinculados ao **horário**
+(`horarios.parametro_id`); o funcionário herda os parâmetros pelo horário ao qual
+está vinculado.
 
 Tabelas: `empresas`, `usuarios`, `sessoes`, `funcionarios`, `departamentos`,
 `cargos`, `horarios`, `parametros`, `equipamentos`, `marcacoes`, `correcoes`,

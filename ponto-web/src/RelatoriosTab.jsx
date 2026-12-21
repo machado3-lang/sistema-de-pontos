@@ -55,7 +55,7 @@ function downloadTxt(filename, content) {
 
 function gerarLinhasFunc(doc, func, marcacoes, horarios, dataInicio, dataFim, correcoes, diasDescartados, parametrosMap, marcacoesDescartadas, feriados = [], jornadaExcecoes = [], justificativas = []) {
   const horario = horarios.find(h => String(h.id) === String(func.horario_id));
-  const params = parametrosMap[String(func.parametro_id)] || parametrosMap['_default'] || {};
+  const params = parametrosMap[String(horario?.parametro_id)] || parametrosMap['_default'] || {};
   const feriadosFunc = feriadosParaFuncionario(feriados, func, horario);
 
   const jornadas = {};
@@ -458,8 +458,8 @@ export default function RelatoriosTab({ usuario }) {
     funcComMarcacoes.forEach(f => {
       const dados = gerarLinhasFunc(f.doc, f.func, marcacoes, horarios, dataInicio, dataFim, correcoes, diasDescartados, parametrosMap, marcacoesDescartadas, feriados, jornadaExcecoes, justificativas);
       const pis = String(f.func.pis || '').padStart(12, '0');
-      const params = parametrosMap[String(f.func.parametro_id)] || parametrosMap['_default'] || {};
       const horario = horarios.find(h => String(h.id) === String(f.func.horario_id));
+      const params = parametrosMap[String(horario?.parametro_id)] || parametrosMap['_default'] || {};
       dados.linhas.forEach(l => {
         if (l.descartado) return;
         seq++;
@@ -707,7 +707,7 @@ export default function RelatoriosTab({ usuario }) {
     }
     lines.push(p([
       '08',
-      'MultiPonto',
+      'Multicom Ponto',
       '1.0.0',
       '1',
       idtEmp,
