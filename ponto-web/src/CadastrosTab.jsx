@@ -181,11 +181,11 @@ export default function CadastrosTab({ usuario }) {
   const renderNav = () => (
     <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1.5rem', borderBottom: '1px solid var(--glass-border)', paddingBottom: '1rem', flexWrap: 'wrap' }}>
       {[
-        { key: 'lista_func', icon: <Users size={16} />, label: 'Funcionários', match: 'func' },
         { key: 'empresas', icon: <Building2 size={16} />, label: 'Empresas' },
         { key: 'horarios', icon: <Clock size={16} />, label: 'Horários' },
         { key: 'departamentos', icon: <Briefcase size={16} />, label: 'Departamentos' },
         { key: 'cargos', icon: <Users size={16} />, label: 'Cargos' },
+        { key: 'lista_func', icon: <Users size={16} />, label: 'Funcionários', match: 'func' },
         { key: 'parametros', icon: <Sliders size={16} />, label: 'Parâmetros' },
         { key: 'feriados', icon: <Calendar size={16} />, label: 'Feriados' },
         { key: 'justificativas', icon: <ClipboardList size={16} />, label: 'Justificativas' },
