@@ -1316,3 +1316,29 @@ Conforme EC 141/2026 e Portaria MTE 2.041/2026 (art. 4º e art. 11, §§ 1º, 4�
   - Espelho ganhou colunas **Intervalo**, **Extra Intervalo**, **Atraso
     Intervalo**, **Interjornada** e **Interjornada DSR (35h)**.
 - Testes: 134 checks OK e build OK.
+
+---
+
+## 40. Banco de horas avançado (22/12/2026)
+
+- **Parâmetros → Banco de Horas** reorganizado e completo:
+  - `ativo`, `limite_positivo`, `limite_negativo`, `controle_saldo`
+    (diário/mensal), `multiplicador`;
+  - `incluir_extras`;
+  - `creditos_dias`: tipos de dia que compõem o banco (Segunda a Sexta,
+    Sábado, Domingo, Feriado, Trabalho em Folga);
+  - `extras_para_banco`: todas as faixas, somente 1ª faixa ou somente última;
+  - `credito_modo`:
+    - `integral` — todo extra elegível;
+    - `excedente` — somente o que exceder `credito_apos_min` por dia;
+    - `a_partir_limite` — todo o extra do dia se atingir `credito_apos_min`;
+    - `percentual` — `credito_percentual`% do extra elegível;
+  - `incluir_faltas` (faltas de dia inteiro) e `incluir_atrasos` (parciais);
+  - removidos `prazo_compensacao_dias`, `periodo_inicio` e `periodo_fim`
+    (não tinham efeito no cálculo).
+- **Motor (`bank.js`)**:
+  - crédito calculado por tipo de dia real usando `extrasPorTipoDia`;
+  - aplica faixa, regra de quantidade/percentual e multiplicador;
+  - débitos separados em falta de dia inteiro e atraso parcial;
+  - mantém piso/teto e controle diário/mensal.
+- Testes: 140 checks OK e build OK.

@@ -1,6 +1,16 @@
 /**
  * Banco de horas — créditos, débitos, ajustes, piso/teto e controle
- * diário ou mensal (estilo Secullum/RHiD).
+ * diário ou mensal (estilo Secullum/RHiD/EzPoint).
+ *
+ * Créditos:
+ *  - tipos de dia configuráveis (`creditos_dias`);
+ *  - faixa (todas / 1ª / última);
+ *  - regra de quantidade: integral, excedente acima de X, tudo se atingir X,
+ *    ou percentual do extra elegível;
+ *  - multiplicador.
+ * Débitos:
+ *  - faltas de dia inteiro (`incluir_faltas`) e atrasos parciais
+ *    (`incluir_atrasos`) separadamente.
  */
 
 export function calcularBanco({ linhas = [], params = {}, saldoInicial = 0 } = {}) {
@@ -25,26 +35,63 @@ export function calcularBanco({ linhas = [], params = {}, saldoInicial = 0 } = {
   let ajusteMin = 0;
   const porData = {};
 
+  const creditosDiasPadrao = {
+    dias_uteis: true,
+    sabados: true,
+    domingos: true,
+    feriados: true,
+    trabalho_em_folga: true,
+  };
+  const creditosDias = { ...creditosDiasPadrao, ...(cfg.creditos_dias || {}) };
+  const modoCredito = cfg.credito_modo || 'integral';
+  const limiarMin = Math.max(0, Number(cfg.credito_apos_min) || 0);
+  const percentualCredito = Math.max(0, Math.min(100, Number(cfg.credito_percentual ?? 100)));
+  const multiplicador = Number(cfg.multiplicador) || 1;
+
   for (let i = 0; i < linhas.length; i++) {
     const linha = linhas[i];
-    const extra = linha.extraMin || 0;
-    const faltaDiaInteiro = linha.faltaMin || 0;
-    const atrasoParcial = linha.atrasoMin || 0;
-    const ajuste = linha.bancoAjusteMin || 0;
+    const faltaDiaInteiro = Number(linha.faltaMin || 0);
+    const atrasoParcial = Number(linha.atrasoMin || 0);
+    const ajuste = Number(linha.bancoAjusteMin || 0);
 
-    let credito = cfg.incluir_extras === false ? 0 : extra;
+    // Extra elegível por tipo de dia real.
+    let extraElegivel = 0;
+    const porTipo = linha.extrasPorTipoDia;
+    if (porTipo && typeof porTipo === 'object' && Object.keys(porTipo).length > 0) {
+      for (const [tipo, dados] of Object.entries(porTipo)) {
+        if (creditosDias[tipo] === false) continue;
+        extraElegivel += Number(dados?.minutos || 0);
+      }
+    } else {
+      const tipo = linha.tipoHora || linha.tipoDia;
+      if (!tipo || creditosDias[tipo] !== false) {
+        extraElegivel = Number(linha.extraMin || 0);
+      }
+    }
+
+    let credito = cfg.incluir_extras === false ? 0 : extraElegivel;
+
+    if (cfg.extras_para_banco === 'primeira_faixa') {
+      credito = Math.min(credito, Number(linha.extraFaixa1 || 0));
+    } else if (cfg.extras_para_banco === 'ultima_faixa') {
+      credito = Math.min(credito, Number(linha.extraFaixa2 || 0));
+    }
+
+    if (modoCredito === 'excedente') {
+      credito = Math.max(0, credito - limiarMin);
+    } else if (modoCredito === 'a_partir_limite') {
+      credito = credito >= limiarMin ? credito : 0;
+    } else if (modoCredito === 'percentual') {
+      credito = credito * (percentualCredito / 100);
+    }
+
+    if (multiplicador > 0 && multiplicador !== 1) credito *= multiplicador;
+    credito = Math.round(credito);
+
     let debito = 0;
     if (cfg.incluir_faltas !== false) debito += faltaDiaInteiro;
     if (cfg.incluir_atrasos !== false) debito += atrasoParcial;
-
-    const multiplicador = Number(cfg.multiplicador) || 1;
-    if (multiplicador > 0 && multiplicador !== 1) credito *= multiplicador;
-
-    if (cfg.extras_para_banco === 'primeira_faixa') {
-      credito = Math.min(credito, linha.extraFaixa1 || 0);
-    } else if (cfg.extras_para_banco === 'ultima_faixa') {
-      credito = Math.max(0, linha.extraFaixa2 || 0);
-    }
+    debito = Math.round(debito);
 
     let novo = saldo + credito - debito + ajuste;
 

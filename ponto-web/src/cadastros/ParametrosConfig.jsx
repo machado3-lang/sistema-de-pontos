@@ -75,7 +75,22 @@ const CONFIG_PADRAO = {
     ativo: false,
     limite_positivo: 40,
     limite_negativo: 10,
-    prazo_compensacao_dias: 90,
+    controle_saldo: 'diario',
+    multiplicador: 1,
+    incluir_extras: true,
+    creditos_dias: {
+      dias_uteis: true,
+      sabados: true,
+      domingos: true,
+      feriados: true,
+      trabalho_em_folga: true,
+    },
+    extras_para_banco: 'todas',
+    credito_modo: 'integral',
+    credito_apos_min: 0,
+    credito_percentual: 100,
+    incluir_faltas: true,
+    incluir_atrasos: true,
   },
   faltas_atrasos: {
     nao_descontar_faltas_de_normais: false,
@@ -169,13 +184,22 @@ const SECOES = [
   },
   {
     chave: 'banco_horas', titulo: 'Banco de Horas',
-    descricao: 'Compensação de jornada — sistema de banco de horas.',
+    descricao: 'Compensação de jornada — defina quais extras compõem o banco (tipo de dia, faixa e quantidade) e quais faltas/atrasos debitam.',
     icone: <Calendar size={18} />,
     campos: [
       { chave: 'ativo', label: 'Banco de Horas Ativo', tipo: 'toggle' },
       { chave: 'limite_positivo', label: 'Limite Máximo Positivo', tipo: 'number', min: 0, max: 200, sufixo: 'h', depende: 'ativo' },
       { chave: 'limite_negativo', label: 'Limite Máximo Negativo', tipo: 'number', min: 0, max: 100, sufixo: 'h', depende: 'ativo' },
-      { chave: 'prazo_compensacao_dias', label: 'Prazo para Compensação', tipo: 'number', min: 1, max: 365, sufixo: 'dias', depende: 'ativo' },
+      { chave: 'controle_saldo', label: 'Controle do Saldo', tipo: 'select', opcoes: [['diario', 'Diário'], ['mensal', 'Mensal']], depende: 'ativo' },
+      { chave: 'multiplicador', label: 'Multiplicador de crédito (1 = 100%)', tipo: 'number', min: 0, max: 10, sufixo: 'x', depende: 'ativo' },
+      { chave: 'incluir_extras', label: 'Incluir extras no banco', tipo: 'toggle', depende: 'ativo' },
+      { chave: 'creditos_dias', label: 'Tipos de dia que compõem o banco', tipo: 'dias_credito_banco', depende: 'ativo' },
+      { chave: 'extras_para_banco', label: 'Faixas que compõem o banco', tipo: 'select', opcoes: [['todas', 'Todas as faixas'], ['primeira_faixa', 'Somente 1ª faixa'], ['ultima_faixa', 'Somente última faixa']], depende: 'incluir_extras' },
+      { chave: 'credito_modo', label: 'Regra de crédito', tipo: 'select', opcoes: [['integral', 'Integral (todo extra elegível)'], ['excedente', 'Somente o excedente acima de X min/dia'], ['a_partir_limite', 'Tudo, se atingir X min/dia'], ['percentual', 'Percentual do extra elegível']], depende: 'incluir_extras' },
+      { chave: 'credito_apos_min', label: 'X (minutos/dia)', tipo: 'number', min: 0, max: 600, sufixo: 'min', depende: 'incluir_extras' },
+      { chave: 'credito_percentual', label: 'Percentual do extra para o banco', tipo: 'number', min: 0, max: 100, sufixo: '%', depende: 'incluir_extras' },
+      { chave: 'incluir_faltas', label: 'Incluir faltas de dia inteiro no banco', tipo: 'toggle', depende: 'ativo' },
+      { chave: 'incluir_atrasos', label: 'Incluir atrasos parciais no banco', tipo: 'toggle', depende: 'ativo' },
     ],
   },
   {
@@ -353,6 +377,38 @@ function Campo({ secao, campo, config, onChange, onChangeDiasDsr }) {
           {campo.label}
         </label>
         {campo.ajuda && <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)', lineHeight: 1.4 }}>{campo.ajuda}</span>}
+      </div>
+    );
+  }
+
+  if (campo.tipo === 'dias_credito_banco') {
+    const obj = {
+      dias_uteis: true, sabados: true, domingos: true, feriados: true, trabalho_em_folga: true,
+      ...(config[secao]?.[campo.chave] || {}),
+    };
+    const labels = [
+      ['dias_uteis', 'Segunda a Sexta'],
+      ['sabados', 'Sábado'],
+      ['domingos', 'Domingo'],
+      ['feriados', 'Feriado'],
+      ['trabalho_em_folga', 'Trabalho em Folga'],
+    ];
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+        <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>{campo.label}</span>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem' }}>
+          {labels.map(([chave, label]) => (
+            <label key={chave} style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.8rem', color: 'var(--text-secondary)', cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={obj[chave] !== false}
+                onChange={e => onChange(secao, campo.chave, chave, e.target.checked)}
+                style={{ accentColor: 'var(--accent-primary)' }}
+              />
+              {label}
+            </label>
+          ))}
+        </div>
       </div>
     );
   }

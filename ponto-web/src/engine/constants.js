@@ -74,16 +74,24 @@ export const DEFAULT_PARAMS = {
     ativo: false,
     limite_positivo: 40, // horas
     limite_negativo: 10, // horas
-    prazo_compensacao_dias: 90,
     controle_saldo: 'diario', // 'diario' | 'mensal'
     incluir_extras: true,
-    incluir_faltas: true,
-    incluir_atrasos: true,
-    multiplicador: 1,
-    periodo_inicio: '',
-    periodo_fim: '',
+    creditos_dias: {
+      dias_uteis: true,
+      sabados: true,
+      domingos: true,
+      feriados: true,
+      trabalho_em_folga: true,
+    },
     // 'todas' | 'primeira_faixa' | 'ultima_faixa'
     extras_para_banco: 'todas',
+    // 'integral' | 'excedente' | 'a_partir_limite' | 'percentual'
+    credito_modo: 'integral',
+    credito_apos_min: 0,
+    credito_percentual: 100,
+    incluir_faltas: true, // faltas de dia inteiro
+    incluir_atrasos: true, // atrasos parciais
+    multiplicador: 1,
   },
   faltas_atrasos: {
     nao_descontar_faltas_de_normais: false,

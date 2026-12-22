@@ -697,6 +697,58 @@ const todosComParametroNoHorario = E.calcularTodos({
 });
 check('parametro resolvido pelo horario', todosComParametroNoHorario[0].linhas[0].toleranciaMin === 10, todosComParametroNoHorario[0].linhas[0].toleranciaMin);
 
+const bancoBaseCfg = {
+  ativo: true, limite_positivo: 40, limite_negativo: 10,
+  controle_saldo: 'diario', multiplicador: 1, incluir_extras: true,
+  creditos_dias: { dias_uteis: true, sabados: true, domingos: true, feriados: true, trabalho_em_folga: true },
+  extras_para_banco: 'todas', credito_modo: 'integral', credito_apos_min: 0, credito_percentual: 100,
+  incluir_faltas: true, incluir_atrasos: true,
+};
+const linhaBancoTipos = {
+  data: '2026-10-30', extraMin: 240, extraFaixa1: 120, extraFaixa2: 120,
+  extrasPorTipoDia: { dias_uteis: { minutos: 120 }, feriados: { minutos: 120 } },
+  faltaMin: 0, atrasoMin: 0, bancoAjusteMin: 0,
+};
+const bancoSoUtil = E.calcularBanco({
+  linhas: [{ ...linhaBancoTipos }],
+  params: { banco_horas: { ...bancoBaseCfg, creditos_dias: { dias_uteis: true, sabados: false, domingos: false, feriados: false, trabalho_em_folga: false } } },
+});
+check('banco credita somente tipos de dia selecionados', bancoSoUtil.creditoMin === 120, bancoSoUtil.creditoMin);
+
+const bancoExcedente = E.calcularBanco({
+  linhas: [{ ...linhaBancoTipos }],
+  params: { banco_horas: { ...bancoBaseCfg, credito_modo: 'excedente', credito_apos_min: 60 } },
+});
+check('banco credita apenas excedente acima de X min', bancoExcedente.creditoMin === 180, bancoExcedente.creditoMin);
+
+const bancoApartirLimite = E.calcularBanco({
+  linhas: [{ ...linhaBancoTipos }],
+  params: { banco_horas: { ...bancoBaseCfg, credito_modo: 'a_partir_limite', credito_apos_min: 240 } },
+});
+const bancoAbaixoLimite = E.calcularBanco({
+  linhas: [{ ...linhaBancoTipos }],
+  params: { banco_horas: { ...bancoBaseCfg, credito_modo: 'a_partir_limite', credito_apos_min: 300 } },
+});
+check('banco credita tudo ao atingir limite e nada abaixo', bancoApartirLimite.creditoMin === 240 && bancoAbaixoLimite.creditoMin === 0, { acima: bancoApartirLimite.creditoMin, abaixo: bancoAbaixoLimite.creditoMin });
+
+const bancoPercentual = E.calcularBanco({
+  linhas: [{ ...linhaBancoTipos }],
+  params: { banco_horas: { ...bancoBaseCfg, credito_modo: 'percentual', credito_percentual: 50 } },
+});
+check('banco credita percentual do extra', bancoPercentual.creditoMin === 120, bancoPercentual.creditoMin);
+
+const bancoPrimeiraFaixa = E.calcularBanco({
+  linhas: [{ ...linhaBancoTipos }],
+  params: { banco_horas: { ...bancoBaseCfg, extras_para_banco: 'primeira_faixa' } },
+});
+check('banco credita somente primeira faixa', bancoPrimeiraFaixa.creditoMin === 120, bancoPrimeiraFaixa.creditoMin);
+
+const bancoDebitos = E.calcularBanco({
+  linhas: [{ data: '2026-10-30', extraMin: 0, faltaMin: 480, atrasoMin: 60, bancoAjusteMin: 0 }],
+  params: { banco_horas: { ...bancoBaseCfg, incluir_faltas: false, incluir_atrasos: true } },
+});
+check('banco debita apenas atrasos quando faltas desativadas', bancoDebitos.debitoMin === 60 && bancoDebitos.saldoFinal === -60, { deb: bancoDebitos.debitoMin, saldo: bancoDebitos.saldoFinal });
+
 console.log(falhas === 0 ? '\nTODOS OS TESTES PASSARAM' : `\n${falhas} TESTE(S) FALHARAM`);
 process.exit(falhas === 0 ? 0 : 1);
 
