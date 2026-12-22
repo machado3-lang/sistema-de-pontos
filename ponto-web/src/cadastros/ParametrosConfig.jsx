@@ -78,11 +78,7 @@ const CONFIG_PADRAO = {
     prazo_compensacao_dias: 90,
   },
   faltas_atrasos: {
-    tolerancia_atraso_minutos: 10,
-    desconto_dsr_faltas: true,
-    faltas_para_perder_dsr: 5,
-    falta_justificada_medico: true,
-    carencia_dias_atestado: 15,
+    nao_descontar_faltas_de_normais: false,
   },
   clt_art58: {
     metodo: 'clt_completo',
@@ -96,8 +92,11 @@ const CONFIG_PADRAO = {
     percentual_sobre_he: 100,
     inclui_feriados: true,
     modulo_calc_dsr: 'media_he', // 'media_he' | 'mensal'
+    primeiro_dia_semana: 'seg',
     descontar_faltas: true,
-    faltas_para_perder_dsr: 5,
+    maximo_faltas_horas: null,
+    descontar_somente_dia_inteiro: false,
+    modo_desconto: 'integral',
   },
 };
 
@@ -173,14 +172,10 @@ const SECOES = [
   },
   {
     chave: 'faltas_atrasos', titulo: 'Faltas e Atrasos',
-    descricao: 'Regras para desconto de faltas, atrasos e DSR.',
+    descricao: 'O débito é separado em falta de dia inteiro e atraso parcial. As tolerâncias seguem o Art. 58 e o desconto de DSR fica na aba DSR.',
     icone: <AlertTriangle size={18} />,
     campos: [
-      { chave: 'tolerancia_atraso_minutos', label: 'Tolerância de Atraso (min/dia)', tipo: 'number', min: 0, max: 60, sufixo: 'min' },
-      { chave: 'desconto_dsr_faltas', label: 'Descontar DSR por Faltas', tipo: 'toggle' },
-      { chave: 'faltas_para_perder_dsr', label: 'Faltas no mês para perder DSR', tipo: 'number', min: 0, max: 30, sufixo: 'faltas' },
-      { chave: 'falta_justificada_medico', label: 'Atestado Médico Justifica Falta', tipo: 'toggle' },
-      { chave: 'carencia_dias_atestado', label: 'Carência p/ Atestado (dias)', tipo: 'number', min: 0, max: 365, sufixo: 'dias', depende: 'falta_justificada_medico' },
+      { chave: 'nao_descontar_faltas_de_normais', label: 'Não descontar faltas das horas normais', tipo: 'toggle', ajuda: 'Quando desligado, as horas normais ficam limitadas ao previsto; quando ligado, considera o total trabalhado como normal.' },
     ],
   },
   {
@@ -201,10 +196,13 @@ const SECOES = [
       { chave: 'dias_semana', label: 'Dias de DSR na semana', tipo: 'dias_semana' },
       { chave: 'horas_total', label: 'Horas de DSR (total semanal)', tipo: 'horas_dsr' },
       { chave: 'percentual_sobre_he', label: '% sobre reflexo de HE (1/6 = 100%)', tipo: 'percent', min: 0, max: 200, sufixo: '%' },
-      { chave: 'modulo_calc_dsr', label: 'Apuração do Reflexo de HE', tipo: 'select', opcoes: [['media_he', 'Semanal (segunda a domingo)'], ['mensal', 'Mensal']] },
+      { chave: 'modulo_calc_dsr', label: 'Apuração do Reflexo de HE', tipo: 'select', opcoes: [['media_he', 'Semanal'], ['mensal', 'Mensal']] },
+      { chave: 'primeiro_dia_semana', label: 'Primeiro dia da semana', tipo: 'select', opcoes: [['seg', 'Segunda-feira'], ['dom', 'Domingo']] },
       { chave: 'inclui_feriados', label: 'Incluir Feriados nos Dias de DSR', tipo: 'toggle' },
-      { chave: 'descontar_faltas', label: 'Descontar Reflexo por Faltas', tipo: 'toggle' },
-      { chave: 'faltas_para_perder_dsr', label: 'Faltas na semana para zerar reflexo', tipo: 'number', min: 0, max: 30, sufixo: 'faltas', depende: 'descontar_faltas' },
+      { chave: 'descontar_faltas', label: 'Descontar DSR por Faltas', tipo: 'toggle' },
+      { chave: 'maximo_faltas_horas', label: 'Descontar ao faltar (horas/semana)', tipo: 'number', min: 0, max: 60, sufixo: 'h', depende: 'descontar_faltas' },
+      { chave: 'descontar_somente_dia_inteiro', label: 'Descontar somente quando faltar o dia todo', tipo: 'toggle', depende: 'descontar_faltas' },
+      { chave: 'modo_desconto', label: 'Modo de desconto do DSR', tipo: 'select', opcoes: [['integral', 'Integral ao atingir o limite'], ['proporcional', 'Proporcional às horas de falta']], depende: 'descontar_faltas' },
     ],
   },
 ];

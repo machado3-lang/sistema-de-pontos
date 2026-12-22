@@ -46,7 +46,7 @@ const diaTol15 = E.calcularDia({
   data: '2026-10-30', funcionario: {}, horario, params,
   marcacoes: [{ hora: '08:15' }, { hora: '12:00' }, { hora: '13:00' }, { hora: '17:00' }],
 });
-check('atraso 15 min gera falta 15', diaTol15.faltaMin === 15, diaTol15.faltaMin);
+check('atraso 15 min gera atraso 15', diaTol15.atrasoMin === 15 && diaTol15.faltaMin === 0 && diaTol15.debitoMin === 15, { atraso: diaTol15.atrasoMin, falta: diaTol15.faltaMin, debito: diaTol15.debitoMin });
 
 // Exemplos oficiais do Secullum (Art. 58 CLT + Súmula 366/TST)
 const todosOsDias = (periodos) => Object.fromEntries(
@@ -79,7 +79,7 @@ const exemplosArt58 = [
 ];
 for (const [nome, h, batidas, expExtra, expFalta] of exemplosArt58) {
   const r = E.calcularDia({ data: '2026-10-30', funcionario: {}, horario: h, params: {}, marcacoes: batidas.map(hora => ({ hora })) });
-  check(nome, r.extraMin === expExtra && r.faltaMin === expFalta, { extra: r.extraMin, falta: r.faltaMin });
+  check(nome, r.extraMin === expExtra && r.debitoMin === expFalta, { extra: r.extraMin, debito: r.debitoMin });
 }
 
 const diaFalta = E.calcularDia({
@@ -118,7 +118,7 @@ const diaHorasJust = E.calcularDia({
   }],
 });
 check('justificativa horas abona 30', diaHorasJust.abonoMin === 30, diaHorasJust.abonoMin);
-check('justificativa horas falta 30', diaHorasJust.faltaMin === 30, diaHorasJust.faltaMin);
+check('justificativa horas falta 30', diaHorasJust.atrasoMin === 30 && diaHorasJust.debitoMin === 30, { atraso: diaHorasJust.atrasoMin, debito: diaHorasJust.debitoMin });
 
 const diaAjuste = E.calcularDia({
   data: '2026-10-30', funcionario: { id: 'f1' }, horario, params,
@@ -402,7 +402,7 @@ const diaFixoDeslocado = E.calcularDia({
   data: '2026-10-30', funcionario: {}, horario,
   marcacoes: [{ hora: '09:00' }, { hora: '12:00' }, { hora: '13:00' }, { hora: '18:00' }],
 });
-check('dia fixo gera falta e extra fora do horario', diaFixoDeslocado.faltaMin === 60 && diaFixoDeslocado.extraMin === 60, { falta: diaFixoDeslocado.faltaMin, extra: diaFixoDeslocado.extraMin });
+check('dia fixo gera atraso e extra fora do horario', diaFixoDeslocado.atrasoMin === 60 && diaFixoDeslocado.extraMin === 60, { atraso: diaFixoDeslocado.atrasoMin, extra: diaFixoDeslocado.extraMin });
 const diaFlexDeslocado = E.calcularDia({
   data: '2026-10-30', funcionario: {}, horario: horarioDiaFlex,
   marcacoes: [{ hora: '09:00' }, { hora: '12:00' }, { hora: '13:00' }, { hora: '18:00' }],
@@ -446,6 +446,58 @@ check('DSR 5x2 total semanal 07:00', periodoDsr5x2.totais.totalDSRDescanso === 4
 
 const dsrSplitResto = E.calcularHorasDSRPorDia({ dias_semana: ['dom', 'sab'], horas_total: '07:01' });
 check('DSR divisao resto no primeiro dia', dsrSplitResto.valores[0].minutos === 211 && dsrSplitResto.valores[1].minutos === 210, dsrSplitResto.valores);
+
+const semana5x2 = ['2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24', '2026-12-25'];
+const marcacoesSemana = (diaParcial = null) => semana5x2.flatMap((data) => {
+  if (data === diaParcial) {
+    return [{ data, hora: '08:00' }, { data, hora: '12:00' }, { data, hora: '13:00' }, { data, hora: '15:00' }];
+  }
+  return [{ data, hora: '08:00' }, { data, hora: '12:00' }, { data, hora: '13:00' }, { data, hora: '17:00' }];
+});
+const paramsDsrSemanal = {
+  dsr: {
+    dias_semana: ['dom', 'sab'], horas_total: '07:00',
+    descontar_faltas: true, maximo_faltas_horas: 1, modo_desconto: 'integral',
+  },
+};
+const dsrPerdeParcial = E.calcularPeriodo({
+  funcionario: {}, doc: '12345678901', horario, params: paramsDsrSemanal,
+  dataInicio: '2026-12-21', dataFim: '2026-12-27',
+  marcacoes: marcacoesSemana('2026-12-22'),
+});
+check('DSR perde por atraso semanal acima do limite',
+  dsrPerdeParcial.totais.totalDSRDescanso === 0 && dsrPerdeParcial.totais.totalDSRDebito === 420 && dsrPerdeParcial.dsr.detalhes[0].horasFaltaMin === 120,
+  { desc: dsrPerdeParcial.totais.totalDSRDescanso, deb: dsrPerdeParcial.totais.totalDSRDebito, horas: dsrPerdeParcial.dsr.detalhes[0].horasFaltaMin });
+
+const dsrSoDiaInteiro = E.calcularPeriodo({
+  funcionario: {}, doc: '12345678901', horario,
+  params: { dsr: { ...paramsDsrSemanal.dsr, descontar_somente_dia_inteiro: true } },
+  dataInicio: '2026-12-21', dataFim: '2026-12-27',
+  marcacoes: marcacoesSemana('2026-12-22'),
+});
+check('DSR so dia inteiro ignora atraso parcial',
+  dsrSoDiaInteiro.totais.totalDSRDescanso === 420 && dsrSoDiaInteiro.totais.totalDSRDebito === 0,
+  { desc: dsrSoDiaInteiro.totais.totalDSRDescanso, deb: dsrSoDiaInteiro.totais.totalDSRDebito });
+
+const dsrAbaixoLimite = E.calcularPeriodo({
+  funcionario: {}, doc: '12345678901', horario,
+  params: { dsr: { ...paramsDsrSemanal.dsr, maximo_faltas_horas: 3 } },
+  dataInicio: '2026-12-21', dataFim: '2026-12-27',
+  marcacoes: marcacoesSemana('2026-12-22'),
+});
+check('DSR nao perde abaixo do limite de horas',
+  dsrAbaixoLimite.totais.totalDSRDescanso === 420 && dsrAbaixoLimite.totais.totalDSRDebito === 0,
+  { desc: dsrAbaixoLimite.totais.totalDSRDescanso, deb: dsrAbaixoLimite.totais.totalDSRDebito });
+
+const dsrPerdeDiaInteiro = E.calcularPeriodo({
+  funcionario: {}, doc: '12345678901', horario,
+  params: { dsr: { ...paramsDsrSemanal.dsr, descontar_somente_dia_inteiro: true, maximo_faltas_horas: 1 } },
+  dataInicio: '2026-12-21', dataFim: '2026-12-27',
+  marcacoes: marcacoesSemana('2026-12-22').filter((m) => m.data !== '2026-12-22'),
+});
+check('DSR perde por falta de dia inteiro',
+  dsrPerdeDiaInteiro.totais.totalDSRDescanso === 0 && dsrPerdeDiaInteiro.totais.totalDSRDebito === 420,
+  { desc: dsrPerdeDiaInteiro.totais.totalDSRDescanso, deb: dsrPerdeDiaInteiro.totais.totalDSRDebito });
 
 const periodoBanco = E.calcularPeriodo({
   funcionario: {}, doc: '12345678901', horario,
@@ -522,7 +574,7 @@ const diaTolSimples = E.calcularDia({
   marcacoes: [{ hora: '08:15' }, { hora: '12:00' }, { hora: '13:00' }, { hora: '17:00' }],
 });
 check('tolerancia simples 10 min', diaTolSimples.toleranciaMin === 10, diaTolSimples.toleranciaMin);
-check('tolerancia simples falta 5', diaTolSimples.faltaMin === 5, diaTolSimples.faltaMin);
+check('tolerancia simples falta 5', diaTolSimples.atrasoMin === 5 && diaTolSimples.debitoMin === 5, { atraso: diaTolSimples.atrasoMin, debito: diaTolSimples.debitoMin });
 
 const periodoBancoTeto = E.calcularPeriodo({
   funcionario: {}, doc: '12345678901', horario,

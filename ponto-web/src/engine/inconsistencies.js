@@ -31,7 +31,7 @@ export function avaliarInconsistencias(linha = {}, tipos = []) {
         dispara = valor > limite;
         break;
       case 'falta':
-        valor = Math.max(0, Number(linha.faltaMin ?? linha.debitoMin) || 0);
+        valor = Math.max(0, Number(linha.debitoMin ?? linha.faltaMin) || 0);
         dispara = valor > limite;
         break;
       case 'extra':

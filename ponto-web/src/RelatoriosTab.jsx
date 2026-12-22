@@ -36,6 +36,7 @@ const COLUNAS = [
   { key: 'saldo', label: 'Saldo', padrão: true },
   { key: 'he', label: 'Hora Extra', padrão: true },
   { key: 'falta', label: 'Falta', padrão: false },
+  { key: 'atraso', label: 'Atraso', padrão: false },
   { key: 'noturno', label: 'Noturno', padrão: true },
   { key: 'dsr', label: 'DSR', padrão: false },
   { key: 'dsrHE', label: 'DSR s/ HE', padrão: false },
@@ -107,6 +108,9 @@ function gerarLinhasFunc(doc, func, marcacoes, horarios, dataInicio, dataFim, co
       descartado_motivo: l.descartado_motivo,
       extraMin: l.extraMin,
       debitoMin: l.debitoMin,
+      faltaMin: l.faltaMin || 0,
+      faltaDiaInteiroMin: l.faltaDiaInteiroMin ?? l.faltaMin ?? 0,
+      atrasoMin: l.atrasoMin || 0,
       tipoHora: l.tipoHora,
       percentualHE: l.percentualHE,
       extraFaixa1: l.extraFaixa1,
@@ -128,6 +132,8 @@ function gerarLinhasFunc(doc, func, marcacoes, horarios, dataInicio, dataFim, co
       toleranciaAplicada: l.toleranciaMin,
       dsrMin: l.dsrMin,
       dsrDescansoMin: l.dsrDescansoMin,
+      dsrDebitoMin: l.dsrDebitoMin || 0,
+      dsrPerdido: !!l.dsrPerdido,
       bancoMin: l.bancoMin,
       saldoDiaMin: l.saldoDiaMin,
       abonoMin: l.abonoMin,
@@ -146,6 +152,8 @@ function gerarLinhasFunc(doc, func, marcacoes, horarios, dataInicio, dataFim, co
     separarNoturno: params?.horas_extras?.separar_noturno !== false,
     agruparPorPercentual: params?.horas_extras?.agrupar_por_percentual !== false,
     totalFalta: resultado.totais.totalFalta,
+    totalAtraso: resultado.totais.totalAtraso || 0,
+    totalDebito: resultado.totais.totalDebito || 0,
     totalNot: resultado.totais.totalNot,
     totalNoturnoNormal: resultado.totais.totalNoturnoNormal || 0,
     totalNoturnoExtra: resultado.totais.totalNoturnoExtra || 0,
@@ -153,6 +161,7 @@ function gerarLinhasFunc(doc, func, marcacoes, horarios, dataInicio, dataFim, co
     noturnoPorTipoDia: resultado.totais.noturnoPorTipoDia || {},
     totalDSR: resultado.totais.totalDSR,
     totalDSRDescanso: resultado.totais.totalDSRDescanso,
+    totalDSRDebito: resultado.totais.totalDSRDebito || 0,
     saldo: resultado.totais.saldo,
   };
 }
@@ -347,6 +356,9 @@ export default function RelatoriosTab({ usuario }) {
       const agg = todos.reduce((acc, t) => {
         acc.totalTrab += t.totalTrab; acc.totalEsp += t.totalEsp;
         acc.totalHE += t.totalHE; acc.totalFalta += t.totalFalta;
+        acc.totalAtraso += t.totalAtraso || 0;
+        acc.totalDebito += t.totalDebito || 0;
+        acc.totalDSRDebito += t.totalDSRDebito || 0;
         acc.totalNot += t.totalNot;
         acc.totalNoturnoNormal += t.totalNoturnoNormal || 0;
         acc.totalNoturnoExtra += t.totalNoturnoExtra || 0;
@@ -365,7 +377,7 @@ export default function RelatoriosTab({ usuario }) {
           acc._pct.set(g.pct, atual);
         }
         return acc;
-      }, { totalTrab: 0, totalEsp: 0, totalHE: 0, totalFalta: 0, totalNot: 0, totalNoturnoNormal: 0, totalNoturnoExtra: 0, totalExtraDiurno: 0, totalExtraNoturno: 0, _pct: new Map(), _not: {} });
+      }, { totalTrab: 0, totalEsp: 0, totalHE: 0, totalFalta: 0, totalAtraso: 0, totalDebito: 0, totalDSRDebito: 0, totalNot: 0, totalNoturnoNormal: 0, totalNoturnoExtra: 0, totalExtraDiurno: 0, totalExtraNoturno: 0, _pct: new Map(), _not: {} });
       const extrasPorPercentual = [...agg._pct.values()].filter(g => g.minutos > 0).sort((a, b) => a.pct - b.pct);
       const noturnoPorTipoDia = agg._not;
       delete agg._pct;
@@ -811,7 +823,11 @@ export default function RelatoriosTab({ usuario }) {
         }
         return base;
       }
-      case 'falta': return l.debitoMin > 0 ? formatMinutos(l.debitoMin) : (l.descartado ? 'FALTA' : '—');
+      case 'falta': {
+        const v = l.faltaMin ?? l.faltaDiaInteiroMin ?? 0;
+        return v > 0 ? formatMinutos(v) : (l.descartado ? 'FALTA' : '—');
+      }
+      case 'atraso': return l.atrasoMin > 0 ? formatMinutos(l.atrasoMin) : '—';
       case 'noturno': {
         const total = l.noturnoTotalMin ?? l.horasNoturnas ?? 0;
         if (!(total > 0)) return '—';
@@ -822,6 +838,9 @@ export default function RelatoriosTab({ usuario }) {
       }
       case 'dsr': {
         const valor = l.dsrDescansoMin || l.dsrMin;
+        if ((l.dsrDebitoMin || 0) > 0) {
+          return `Cons. ${formatMinutos(valor || 0)} · Deb. -${formatMinutos(l.dsrDebitoMin)}`;
+        }
         return valor > 0 ? formatMinutos(valor) : '—';
       }
       case 'dsrHE': return l.dsrMin > 0 ? formatMinutos(l.dsrMin) : '—';
@@ -1013,6 +1032,7 @@ export default function RelatoriosTab({ usuario }) {
             </span>
           )}
           <span style={{ color: 'var(--danger)' }}>Faltas: {formatMinutos(dadosFunc.totalFalta)}</span>
+          <span style={{ color: 'var(--warning)' }}>Atrasos: {formatMinutos(dadosFunc.totalAtraso || 0)}</span>
           <span style={{ color: 'var(--accent-primary)' }}>
             Noturno: {formatMinutos(dadosFunc.totalNot)}
             {dadosFunc.noturnoModoExibicao === 'separado' && (

@@ -1233,3 +1233,35 @@ Conforme EC 141/2026 e Portaria MTE 2.041/2026 (art. 4º e art. 11, §§ 1º, 4�
   - card de Adicional Noturno e rodapé do Espelho mostram normal, extra e total
     conforme o modo.
 - Testes: 121 checks OK e build OK.
+
+---
+
+## 37. Etapa 3 — Faltas/Atrasos e DSR semanal (22/12/2026)
+
+- **Faltas × Atrasos separados no motor**:
+  - `faltaMin` = falta de dia inteiro (sem batidas em dia previsto);
+  - `atrasoMin` = débito parcial (dias com batidas);
+  - `debitoMin` = total (falta + atraso);
+  - justificativas são aplicadas sobre o total e rateadas proporcionalmente
+    entre falta e atraso.
+- **Faltas e Atrasos (parâmetros)**:
+  - removidos campos sem efeito/duplicados: `tolerancia_atraso_minutos`,
+    `desconto_dsr_faltas`, `faltas_para_perder_dsr`,
+    `falta_justificada_medico`, `carencia_dias_atestado`,
+    `calcular_falta_somente_dia_inteiro`;
+  - atestado/CID/abono ficam a cargo das **Justificativas** (tipos já existentes);
+  - exposto `nao_descontar_faltas_de_normais`.
+- **DSR por horas na semana (estilo EzPoint/RHiD)**:
+  - novos campos em `dsr`: `primeiro_dia_semana` (`seg`/`dom`),
+    `maximo_faltas_horas` (`null` = não descontar; `0` = qualquer falta),
+    `descontar_somente_dia_inteiro`, `modo_desconto` (`integral`/`proporcional`);
+  - o desconto gera `dsrDebitoMin`/`dsrPerdido` por dia de DSR e reduz o
+    crédito fixo (`dsrDescansoMin`) e o reflexo de HE (`dsrMin`);
+  - Apuração mostra `Deb -hh:mm` na coluna DSR; Espelho mostra `Cons./Deb.`
+    na coluna DSR;
+  - removido `faltas_para_perder_dsr` (contagem em dias/mês).
+- **Banco de horas** passou a respeitar `incluir_faltas` (dia inteiro) e
+  `incluir_atrasos` (parcial) separadamente.
+- **Apuração/Relatórios**: colunas separadas de **Falta** e **Atraso**;
+  totais `totalFalta`, `totalAtraso`, `totalDebito` e `totalDSRDebito`.
+- Testes: 125 checks OK e build OK.

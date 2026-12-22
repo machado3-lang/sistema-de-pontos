@@ -1,24 +1,38 @@
 /**
- * Faltas, atrasos e justificativas.
+ * Faltas e atrasos.
+ * Separa:
+ *  - faltaDiaInteiroMin: ausência total do dia previsto (sem batidas);
+ *  - atrasoMin: débito parcial (dias com batidas: entrada tardia, saída
+ *    antecipada, intervalo, etc.).
  */
 
 export function calcularFaltas({
   previstoMin = 0,
   faltaBase = 0,
   justificativa = '',
-  params = {},
   temBatidas = false,
 } = {}) {
-  const cfg = params?.faltas_atrasos || {};
-  let falta = Math.max(0, Math.round(faltaBase || 0));
-  if (previstoMin > 0) falta = Math.min(falta, previstoMin);
+  let base = Math.max(0, Math.round(faltaBase || 0));
+  if (previstoMin > 0) base = Math.min(base, previstoMin);
 
-  if (cfg.calcular_falta_somente_dia_inteiro && temBatidas && falta < previstoMin) {
-    falta = 0;
-  }
+  const diaInteiro = !temBatidas && previstoMin > 0;
+  const faltaDiaInteiroMin = diaInteiro ? base : 0;
+  const atrasoMin = diaInteiro ? 0 : base;
 
   if (justificativa) {
-    return { faltaMin: 0, faltaJustificadaMin: falta, atrasoMin: falta, justificada: true };
+    return {
+      faltaBaseTotal: base,
+      faltaDiaInteiroMin,
+      atrasoMin,
+      faltaJustificadaMin: base,
+      justificada: true,
+    };
   }
-  return { faltaMin: falta, faltaJustificadaMin: 0, atrasoMin: falta, justificada: false };
+  return {
+    faltaBaseTotal: base,
+    faltaDiaInteiroMin,
+    atrasoMin,
+    faltaJustificadaMin: 0,
+    justificada: false,
+  };
 }

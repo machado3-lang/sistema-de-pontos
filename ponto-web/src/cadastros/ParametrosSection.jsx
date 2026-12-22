@@ -24,9 +24,9 @@ function getPadrao() {
       agrupar_por_percentual: true,
     },
     banco_horas: { ativo: false, limite_positivo: 40, limite_negativo: 10, prazo_compensacao_dias: 90 },
-    faltas_atrasos: { tolerancia_atraso_minutos: 10, desconto_dsr_faltas: true, faltas_para_perder_dsr: 5, falta_justificada_medico: true, carencia_dias_atestado: 15 },
+    faltas_atrasos: { nao_descontar_faltas_de_normais: false },
     clt_art58: { metodo: 'clt_completo', tolerancia_entrada_minutos: 10, tolerancia_saida_minutos: 10, tolerancia_intervalo_minutos: 0 },
-    dsr: { dias_semana: ['dom', 'sab'], horas_total: '', percentual_sobre_he: 100, inclui_feriados: true, modulo_calc_dsr: 'media_he', descontar_faltas: true, faltas_para_perder_dsr: 5 },
+    dsr: { dias_semana: ['dom', 'sab'], horas_total: '', percentual_sobre_he: 100, inclui_feriados: true, modulo_calc_dsr: 'media_he', primeiro_dia_semana: 'seg', descontar_faltas: true, maximo_faltas_horas: null, descontar_somente_dia_inteiro: false, modo_desconto: 'integral' },
   };
 }
 

@@ -4,11 +4,16 @@
  * - Dias e horas de descanso: o total semanal informado em `horas_total` é
  *   dividido entre os dias configurados em `dias_semana` (ex.: 07:00 em 2 dias
  *   = 03:30 em cada dia).
- * - Reflexo das horas extras: 1/6 do total semanal de HE (art. 11, § 7º),
- *   distribuído entre os dias de DSR do grupo.
+ * - Reflexo das horas extras: 1/6 do total da semana (art. 11, § 7º).
+ * - Desconto de DSR por faltas (estilo EzPoint/RHiD):
+ *   - por horas de falta na semana (`maximo_faltas_horas`);
+ *   - opcionalmente somente dias inteiros de falta;
+ *   - modo integral (perde ao atingir o limite) ou proporcional.
  */
 
-import { weekStart, monthStart, weekdayKey, toMinutes } from './time.js';
+import {
+  weekStart, monthStart, weekdayKey, toMinutes, parseDate, formatDate,
+} from './time.js';
 import { WEEKDAY_KEYS } from './constants.js';
 
 /** Normaliza os dias de DSR configurados (chaves: dom, seg, ..., sab). */
@@ -51,35 +56,44 @@ export function calcularHorasDSRPorDia(cfg = {}) {
   return { dias, totalMin, porDia, valores };
 }
 
+function inicioDoGrupo(data, cfg) {
+  if (cfg.modulo_calc_dsr === 'mensal') return monthStart(data);
+  if (cfg.primeiro_dia_semana === 'dom') {
+    const d = parseDate(data);
+    d.setDate(d.getDate() - d.getDay());
+    return formatDate(d);
+  }
+  return weekStart(data);
+}
+
 export function calcularDSR({ linhas = [], params = {} } = {}) {
   const cfg = params?.dsr || {};
   const diasCfg = normalizarDiasDSR(cfg);
   const horasCfg = calcularHorasDSRPorDia(cfg);
 
-  // ── DSR fixo: horas de descanso por dia configurado ─────────────────────
-  let dsrDescansoMin = 0;
-  const descansoPorData = {};
-  for (const linha of linhas) {
-    const minutosDia = horasCfg.porDia[weekdayKey(linha.data)] || 0;
-    if (minutosDia <= 0) continue;
-    // Só credita em dia efetivamente de descanso (não trabalhado).
-    const ehDescanso = linha.trabalha === false || linha.trabalha === undefined;
-    if (!ehDescanso) continue;
-    descansoPorData[linha.data] = (descansoPorData[linha.data] || 0) + minutosDia;
-    dsrDescansoMin += minutosDia;
-  }
-
-  // ── Reflexo de HE no DSR: 1/6 do total do grupo, distribuído nos DSR ────
   const grupos = {};
   for (const linha of linhas) {
-    const chave = cfg.modulo_calc_dsr === 'mensal' ? monthStart(linha.data) : weekStart(linha.data);
+    const chave = inicioDoGrupo(linha.data, cfg);
     if (!grupos[chave]) grupos[chave] = [];
     grupos[chave].push(linha);
   }
 
   let dsrTotal = 0;
+  let dsrDescansoMin = 0;
+  let dsrDebitoMin = 0;
   const porData = {};
+  const descansoPorData = {};
+  const descansoBrutoPorData = {};
+  const dsrDebitoPorData = {};
+  const dsrPerdidoPorData = {};
   const detalhes = [];
+
+  const temLimiteFaltas = cfg.maximo_faltas_horas !== null
+    && cfg.maximo_faltas_horas !== undefined
+    && cfg.maximo_faltas_horas !== '';
+  const maximoFaltasMin = temLimiteFaltas
+    ? Math.max(0, Math.round((Number(cfg.maximo_faltas_horas) || 0) * 60))
+    : 0;
 
   for (const [chave, dias] of Object.entries(grupos)) {
     const diasUteis = dias.filter((l) => l.tipoDia === 'dias_uteis').length;
@@ -97,17 +111,58 @@ export function calcularDSR({ linhas = [], params = {} } = {}) {
     });
 
     const totalHE = dias.reduce((acc, l) => acc + (l.extraMin || 0), 0);
-    const diasComFalta = dias.filter((l) => (l.faltaMin || 0) > 0 && !l.protegeDSR).length;
+    const diasComFalta = dias.filter((l) => (
+      ((l.faltaMin || 0) > 0 || (l.atrasoMin || 0) > 0 || (l.debitoMin || 0) > 0)
+      && !l.protegeDSR
+    )).length;
+
+    // Horas de falta/atraso elegíveis na semana.
+    let horasFaltaMin = 0;
+    for (const l of dias) {
+      if (l.protegeDSR) continue;
+      if (cfg.descontar_somente_dia_inteiro) {
+        horasFaltaMin += Number(l.faltaDiaInteiroMin ?? l.faltaMin ?? 0) || 0;
+      } else {
+        horasFaltaMin += Number(
+          l.debitoMin ?? ((l.faltaMin || 0) + (l.atrasoMin || 0))
+        ) || 0;
+      }
+    }
+
+    let fatorDesconto = 0;
+    if (cfg.descontar_faltas !== false && temLimiteFaltas && horasFaltaMin > 0) {
+      if (cfg.modo_desconto === 'proporcional') {
+        fatorDesconto = maximoFaltasMin > 0
+          ? Math.min(1, horasFaltaMin / maximoFaltasMin)
+          : 1;
+      } else {
+        const atingiu = maximoFaltasMin <= 0 || horasFaltaMin >= maximoFaltasMin;
+        fatorDesconto = atingiu ? 1 : 0;
+      }
+    }
+    fatorDesconto = Math.max(0, Math.min(1, fatorDesconto));
 
     // 1/6 do total de HE do grupo (Portaria MTE 2.041/2026, art. 11, § 7º).
     let valor = (totalHE / 6) * ((cfg.percentual_sobre_he ?? 100) / 100);
+    valor *= (1 - fatorDesconto);
 
-    if (cfg.descontar_faltas !== false && diasComFalta > 0) {
-      const limite = cfg.faltas_para_perder_dsr
-        ?? params?.faltas_atrasos?.faltas_para_perder_dsr
-        ?? 5;
-      if (diasComFalta >= limite) valor = 0;
-      else valor *= Math.max(0, 1 - diasComFalta / Math.max(1, limite));
+    // DSR fixo: credita/desconta nos dias configurados de descanso.
+    let debitoGrupo = 0;
+    for (const linha of dias) {
+      const minutosDia = horasCfg.porDia[weekdayKey(linha.data)] || 0;
+      if (minutosDia <= 0) continue;
+      const ehDescanso = linha.trabalha === false || linha.trabalha === undefined;
+      if (!ehDescanso) continue;
+      const bruto = minutosDia;
+      const debito = Math.round(bruto * fatorDesconto);
+      const liquido = bruto - debito;
+      descansoBrutoPorData[linha.data] = (descansoBrutoPorData[linha.data] || 0) + bruto;
+      descansoPorData[linha.data] = (descansoPorData[linha.data] || 0) + liquido;
+      dsrDebitoPorData[linha.data] = (dsrDebitoPorData[linha.data] || 0) + debito;
+      if (fatorDesconto > 0) dsrPerdidoPorData[linha.data] = true;
+      dsrDescansoMin += liquido;
+      dsrDebitoMin += debito;
+      debitoGrupo += debito;
     }
 
     dsrTotal += valor;
@@ -118,6 +173,11 @@ export function calcularDSR({ linhas = [], params = {} } = {}) {
       totalHE,
       mediaHE: diasUteis > 0 ? totalHE / diasUteis : 0,
       diasComFalta,
+      horasFaltaMin,
+      maximoFaltasMin,
+      fatorDesconto,
+      perdeuDSR: fatorDesconto > 0,
+      dsrDebitoMin: debitoGrupo,
       valor,
     });
 
@@ -134,7 +194,11 @@ export function calcularDSR({ linhas = [], params = {} } = {}) {
     dsrMin: dsrTotal,
     porData,
     dsrDescansoMin,
+    dsrDebitoMin,
     descansoPorData,
+    descansoBrutoPorData,
+    dsrDebitoPorData,
+    dsrPerdidoPorData,
     horasPorDia: horasCfg.valores,
     diasConfigurados: diasCfg,
     detalhes,

@@ -28,11 +28,14 @@ export function calcularBanco({ linhas = [], params = {}, saldoInicial = 0 } = {
   for (let i = 0; i < linhas.length; i++) {
     const linha = linhas[i];
     const extra = linha.extraMin || 0;
-    const falta = linha.faltaMin || 0;
+    const faltaDiaInteiro = linha.faltaMin || 0;
+    const atrasoParcial = linha.atrasoMin || 0;
     const ajuste = linha.bancoAjusteMin || 0;
 
     let credito = cfg.incluir_extras === false ? 0 : extra;
-    let debito = cfg.incluir_faltas === false ? 0 : falta;
+    let debito = 0;
+    if (cfg.incluir_faltas !== false) debito += faltaDiaInteiro;
+    if (cfg.incluir_atrasos !== false) debito += atrasoParcial;
 
     const multiplicador = Number(cfg.multiplicador) || 1;
     if (multiplicador > 0 && multiplicador !== 1) credito *= multiplicador;

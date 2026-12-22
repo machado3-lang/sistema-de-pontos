@@ -86,12 +86,6 @@ export const DEFAULT_PARAMS = {
     extras_para_banco: 'todas',
   },
   faltas_atrasos: {
-    tolerancia_atraso_minutos: 10,
-    desconto_dsr_faltas: true,
-    faltas_para_perder_dsr: 5,
-    falta_justificada_medico: true,
-    carencia_dias_atestado: 15,
-    calcular_falta_somente_dia_inteiro: false,
     nao_descontar_faltas_de_normais: false,
   },
   clt_art58: {
@@ -120,8 +114,15 @@ export const DEFAULT_PARAMS = {
     percentual_sobre_he: 100,
     inclui_feriados: true,
     modulo_calc_dsr: 'media_he', // 'media_he' (semanal) | 'mensal'
+    primeiro_dia_semana: 'seg', // 'seg' | 'dom'
     descontar_faltas: true,
-    faltas_para_perder_dsr: 5,
+    // Horas de falta/atraso na semana para descontar o DSR.
+    // null/vazio = não descontar automaticamente; 0 = qualquer falta.
+    maximo_faltas_horas: null,
+    // Quando true, apenas faltas de dia inteiro contam para o desconto.
+    descontar_somente_dia_inteiro: false,
+    // 'integral' = perde o DSR ao atingir o limite; 'proporcional' = desconta proporcional.
+    modo_desconto: 'integral',
   },
 };
 

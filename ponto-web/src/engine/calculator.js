@@ -252,23 +252,25 @@ export function calcularDia({
     temBatidas,
   });
 
-  if (descartado) {
-    faltas.faltaMin = 0;
-    faltas.faltaJustificadaMin = previstoMin;
-    faltas.atrasoMin = 0;
-  }
+  const faltaJustificadaBruta = descartado ? previstoMin : (faltas.faltaJustificadaMin || 0);
+  const faltaBaseTotal = descartado ? 0 : (faltas.faltaBaseTotal || 0);
 
   const just = aplicarJustificativas({
     justificativas,
-    faltaMin: faltas.faltaMin,
+    faltaMin: faltaBaseTotal,
     extraMin: extras.extraMin,
     previstoMin,
   });
 
-  const faltaFinalMin = descartado ? 0 : just.faltaMin;
+  const faltaFinalTotalMin = descartado ? 0 : just.faltaMin;
+  const proporcaoFalta = faltaBaseTotal > 0
+    ? Math.max(0, Math.min(1, faltaFinalTotalMin / faltaBaseTotal))
+    : 0;
+  const faltaDiaInteiroFinalMin = Math.round((faltas.faltaDiaInteiroMin || 0) * proporcaoFalta);
+  const atrasoFinalMin = Math.round((faltas.atrasoMin || 0) * proporcaoFalta);
   const faltaJustificadaFinalMin = descartado
-    ? faltas.faltaJustificadaMin
-    : faltas.faltaJustificadaMin + just.abonoFaltaMin;
+    ? faltaJustificadaBruta
+    : faltaJustificadaBruta + just.abonoFaltaMin;
   const extraFinalMin = just.extraMin;
   const extraRelocado = extraFinalMin < extras.extraMin;
   const proporcaoExtra = extras.extraMin > 0
@@ -293,9 +295,6 @@ export function calcularDia({
   const noturnoNormalMin = noturnoNormalRelogioMin * noturnoFator;
   const noturnoExtraReduzidoMin = noturnoExtraRelogioMin * noturnoFator;
   const noturnoTotalMin = noturnoNormalMin + noturnoExtraReduzidoMin;
-  const atrasoFinalMin = descartado
-    ? 0
-    : Math.max(0, faltas.atrasoMin - just.abonoFaltaMin);
   const saldoDiaMin = descartado
     ? 0
     : (tol.trabalhadoMin - previstoMin) + just.abonoFaltaMin + just.ajusteMin;
@@ -309,7 +308,7 @@ export function calcularDia({
   const ocorrencias = [];
   if (!valido) ocorrencias.push({ tipo: 'batida_impar', mensagem: 'Número ímpar de batidas no dia' });
   if (!jornada.trabalha && temBatidas) ocorrencias.push({ tipo: 'trabalho_em_folga', mensagem: 'Trabalho em dia não previsto' });
-  if (jornada.trabalha && !temBatidas && !descartado && !justificativa && faltaFinalMin > 0) {
+  if (jornada.trabalha && !temBatidas && !descartado && !justificativa && faltaDiaInteiroFinalMin > 0) {
     ocorrencias.push({ tipo: 'falta', mensagem: 'Sem marcações em dia previsto' });
   }
   if (intervalo.faltanteMin > 0) {
@@ -324,7 +323,7 @@ export function calcularDia({
     { passo: 'batidas', detalhe: `${batidas.length} batida(s), ${pares.filter((p) => p.completo).length} par(es), trabalhado ${formatMinutes(tol.trabalhadoMin)}` },
     { passo: 'tolerancia', detalhe: `${params.clt_art58.metodo}: ${formatMinutes(tol.toleranciaMin)} tolerados` },
     { passo: 'extras', detalhe: `${formatMinutes(extras.extraMin)} (${extras.percentualMedio}%)` },
-    { passo: 'faltas', detalhe: `${formatMinutes(faltaFinalMin)} não justificadas, ${formatMinutes(faltaJustificadaFinalMin)} justificadas` },
+    { passo: 'faltas', detalhe: `${formatMinutes(faltaFinalTotalMin)} não justificadas, ${formatMinutes(faltaJustificadaFinalMin)} justificadas` },
     { passo: 'justificativas', detalhe: just.temJustificativa
       ? `${just.itens.length} lançamento(s), ${formatMinutes(just.abonoFaltaMin)} abonados, ${formatMinutes(just.ajusteMin)} de ajuste`
       : 'nenhuma' },
@@ -366,10 +365,11 @@ export function calcularDia({
     trabalhadoBrutoMin: tol.trabalhadoBruto,
     normaisMin,
     extraMin: extraFinalMin,
-    debitoMin: faltaFinalMin,
-    faltaMin: faltaFinalMin,
-    faltaJustificadaMin: faltaJustificadaFinalMin,
+    debitoMin: faltaFinalTotalMin,
+    faltaMin: faltaDiaInteiroFinalMin,
+    faltaDiaInteiroMin: faltaDiaInteiroFinalMin,
     atrasoMin: atrasoFinalMin,
+    faltaJustificadaMin: faltaJustificadaFinalMin,
     saldoDiaMin,
     abonoMin: just.abonoFaltaMin,
     abonoJustificativaMin: just.abonoFaltaMin,
@@ -422,6 +422,8 @@ export function calcularDia({
     total_formatado: totalFormatado,
     dsrMin: 0,
     dsrDescansoMin: 0,
+    dsrDebitoMin: 0,
+    dsrPerdido: false,
     bancoMin: 0,
   };
 }
@@ -539,6 +541,8 @@ export function calcularPeriodo({
   for (const l of linhas) {
     l.dsrMin = dsr.porData[l.data] || 0;
     l.dsrDescansoMin = dsr.descansoPorData[l.data] || 0;
+    l.dsrDebitoMin = dsr.dsrDebitoPorData[l.data] || 0;
+    l.dsrPerdido = !!dsr.dsrPerdidoPorData[l.data];
   }
 
   // Banco de horas
@@ -573,6 +577,8 @@ export function resumirLinhas(linhas = [], banco = null) {
     totalNormais: 0,
     totalExtra: 0,
     totalFalta: 0,
+    totalAtraso: 0,
+    totalDebito: 0,
     totalFaltaJustificada: 0,
     totalNoturno: 0,
     totalNoturnoNormal: 0,
@@ -580,6 +586,7 @@ export function resumirLinhas(linhas = [], banco = null) {
     totalNoturnoRelogio: 0,
     totalDSR: 0,
     totalDSRDescanso: 0,
+    totalDSRDebito: 0,
     totalAtraso: 0,
     totalTolerancia: 0,
     totalExtraDiurno: 0,
@@ -606,6 +613,7 @@ export function resumirLinhas(linhas = [], banco = null) {
     t.totalNormais += l.normaisMin || 0;
     t.totalExtra += l.extraMin || 0;
     t.totalFalta += l.faltaMin || 0;
+    t.totalDebito += l.debitoMin || 0;
     t.totalFaltaJustificada += l.faltaJustificadaMin || 0;
     t.totalNoturno += l.noturnoMin || 0;
     t.totalNoturnoNormal += l.noturnoNormalMin || 0;
@@ -613,6 +621,7 @@ export function resumirLinhas(linhas = [], banco = null) {
     t.totalNoturnoRelogio += l.noturnoRelogioMin || 0;
     t.totalDSR += l.dsrMin || 0;
     t.totalDSRDescanso += l.dsrDescansoMin || 0;
+    t.totalDSRDebito += l.dsrDebitoMin || 0;
     t.totalAtraso += l.atrasoMin || 0;
     t.totalTolerancia += l.toleranciaMin || 0;
     t.totalExtraDiurno += l.extraDiurnoMin || 0;
@@ -634,6 +643,7 @@ export function resumirLinhas(linhas = [], banco = null) {
     totalNot: t.totalNoturno,
     totalDSR: t.totalDSR,
     totalDSRDescanso: t.totalDSRDescanso,
+    totalDSRDebito: t.totalDSRDebito,
     noturnoPorTipoDia,
     extrasPorPercentual: agruparExtrasPorPercentual(linhas),
   };

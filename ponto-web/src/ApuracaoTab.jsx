@@ -222,7 +222,8 @@ export default function ApuracaoTab({ usuario }) {
           extraMin: l.extraMin,
           debitoMin: l.debitoMin,
           faltaMin: l.faltaMin,
-          atrasoMin: l.atrasoMin,
+          faltaDiaInteiroMin: l.faltaDiaInteiroMin ?? l.faltaMin ?? 0,
+          atrasoMin: l.atrasoMin || 0,
           faltaJustificadaMin: l.faltaJustificadaMin,
           normaisMin: l.normaisMin,
           saldoDiaMin: l.saldoDiaMin,
@@ -251,6 +252,8 @@ export default function ApuracaoTab({ usuario }) {
           toleranciaAplicada: l.toleranciaMin,
           dsrMin: l.dsrMin,
           dsrDescansoMin: l.dsrDescansoMin,
+          dsrDebitoMin: l.dsrDebitoMin || 0,
+          dsrPerdido: !!l.dsrPerdido,
           bancoMin: l.bancoMin,
         };
       }
@@ -320,8 +323,9 @@ export default function ApuracaoTab({ usuario }) {
           batidas_manuais: info.batidas_manuais,
           batidas_descartadas: info.batidas_descartadas || [],
           extraMin: info.extraMin, debitoMin: info.debitoMin,
-          atrasoMin: info.atrasoMin ?? info.debitoMin ?? 0,
-          faltaMin: info.faltaMin ?? info.debitoMin ?? 0,
+          atrasoMin: info.atrasoMin ?? 0,
+          faltaMin: info.faltaMin ?? 0,
+          faltaDiaInteiroMin: info.faltaDiaInteiroMin ?? info.faltaMin ?? 0,
           faltaJustificadaMin: info.faltaJustificadaMin || 0,
           normaisMin: info.normaisMin || 0,
           saldoDiaMin: info.saldoDiaMin || 0,
@@ -330,6 +334,8 @@ export default function ApuracaoTab({ usuario }) {
           protegeDSR: !!info.protegeDSR,
           dsrMin: info.dsrMin || 0,
           dsrDescansoMin: info.dsrDescansoMin || 0,
+          dsrDebitoMin: info.dsrDebitoMin || 0,
+          dsrPerdido: !!info.dsrPerdido,
           justificativas: info.justificativas || [],
           tipoHora: info.tipoHora, percentualHE: info.percentualHE || 0,
           extraFaixa1: info.extraFaixa1 || 0, extraFaixa2: info.extraFaixa2 || 0,
@@ -606,6 +612,7 @@ export default function ApuracaoTab({ usuario }) {
                     <th>Trab.</th>
                     <th>Norm.</th>
                     <th>Not.</th>
+                    <th>Falta</th>
                     <th>Atraso</th>
                     <th>Extra</th>
                     <th>DSR</th>
@@ -617,12 +624,13 @@ export default function ApuracaoTab({ usuario }) {
                 </thead>
                 <tbody>
                   {linhasGrade.length === 0 ? (
-                    <tr><td colSpan={14} style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-muted)' }}>Nenhum dia no período.</td></tr>
+                    <tr><td colSpan={15} style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-muted)' }}>Nenhum dia no período.</td></tr>
                   ) : linhasGrade.map((p) => {
                     const trabalhado = p.total_minutos || 0;
                     const previsto = p.carga_esperada || 0;
                     const normais = p.normaisMin ?? Math.min(trabalhado, previsto);
-                    const atraso = p.debitoMin ?? Math.max(0, previsto - trabalhado);
+                    const falta = p.faltaMin || 0;
+                    const atraso = p.atrasoMin || 0;
                     return (
                       <tr
                         key={p.id}
@@ -648,7 +656,8 @@ export default function ApuracaoTab({ usuario }) {
                             </div>
                           )}
                         </td>
-                        <td style={{ color: atraso > 0 ? 'var(--danger)' : 'var(--text-muted)' }}>{formatMinutos(atraso)}</td>
+                        <td style={{ color: falta > 0 ? 'var(--danger)' : 'var(--text-muted)' }}>{formatMinutos(falta)}</td>
+                        <td style={{ color: atraso > 0 ? 'var(--warning)' : 'var(--text-muted)' }}>{formatMinutos(atraso)}</td>
                         <td style={{ color: (p.extraMin || 0) > 0 ? 'var(--warning)' : 'var(--text-muted)' }}>
                           {formatMinutos(p.extraMin || 0)}
                           {p.separarNoturno && (p.extraMin || 0) > 0 && (
@@ -657,7 +666,12 @@ export default function ApuracaoTab({ usuario }) {
                             </div>
                           )}
                         </td>
-                        <td>{formatMinutos(p.dsrDescansoMin || p.dsrMin || 0)}</td>
+                        <td>
+                          {formatMinutos(p.dsrDescansoMin || p.dsrMin || 0)}
+                          {(p.dsrDebitoMin || 0) > 0 && (
+                            <div style={{ fontSize: '0.65rem', color: 'var(--danger)' }}>Deb -{formatMinutos(p.dsrDebitoMin)}</div>
+                          )}
+                        </td>
                         <td>{formatMinutos(p.dsrMin || 0)}</td>
                         <td>{formatMinutos(p.bancoMin || 0)}</td>
                         <td>
@@ -859,6 +873,9 @@ export default function ApuracaoTab({ usuario }) {
                     <div style={{ background: 'rgba(230,46,46,0.1)', border: '1px solid rgba(230,46,46,0.3)', padding: '0.75rem', borderRadius: '8px' }}>
                       <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Débito</div>
                       <div style={{ fontSize: '1.1rem', fontWeight: 'bold', color: 'var(--danger)' }}>{formatMinutos(selectedPendencia.debitoMin)}</div>
+                      <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
+                        Falta {formatMinutos(selectedPendencia.faltaMin || 0)} · Atraso {formatMinutos(selectedPendencia.atrasoMin || 0)}
+                      </div>
                     </div>
                   )}
                   {selectedPendencia.abonoMin > 0 && (
