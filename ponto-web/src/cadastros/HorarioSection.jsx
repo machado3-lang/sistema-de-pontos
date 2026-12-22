@@ -430,27 +430,62 @@ function HorarioForm({
                 Parâmetros usados no cálculo de quem segue este horário.
               </span>
             </div>
-            {ehNoturno && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+              <label style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Fechamento do Dia</label>
+              <input
+                type="time"
+                className="form-input"
+                value={horForm.fechamento || ''}
+                onChange={e => setHorForm(prev => ({ ...prev, fechamento: e.target.value }))}
+                style={{ width: '100%' }}
+              />
+              <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                Até que horas a madrugada pertence a este dia (ex.: 07:00 para quem trabalha até 04:00). Vazio usa o fechamento padrão.
+              </span>
+            </div>
+            {(ehNoturno || ehFixa) && (
               <>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                   <label style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Adicional Noturno (%)</label>
-                  <input type="number" className="form-input" value={horForm.adicional_noturno} onChange={e => setHorForm(prev => ({ ...prev, adicional_noturno: e.target.value }))} placeholder="Ex: 20" min="0" max="100" style={{ width: '100%' }} />
+                  <input type="number" className="form-input" value={horForm.adicional_noturno} onChange={e => setHorForm(prev => ({ ...prev, adicional_noturno: e.target.value }))} placeholder="Padrão do parâmetro" min="0" max="100" style={{ width: '100%' }} />
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                  <label style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Hora Reduzida</label>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', height: '100%', paddingTop: '0.25rem' }}>
-                    <button onClick={() => setHorForm(prev => ({ ...prev, hora_reduzida: !prev.hora_reduzida }))} style={{
-                      width: '44px', height: '24px', borderRadius: '12px', border: 'none', cursor: 'pointer', position: 'relative',
-                      background: horForm.hora_reduzida ? 'var(--accent-primary)' : 'var(--glass-border)', transition: 'background 0.2s'
-                    }}>
-                      <div style={{
-                        width: '18px', height: '18px', borderRadius: '50%', background: '#fff', position: 'absolute', top: '3px',
-                        left: horForm.hora_reduzida ? '24px' : '2px', transition: 'left 0.2s', boxShadow: '0 1px 3px rgba(0,0,0,0.2)'
-                      }} />
-                    </button>
-                    <span style={{ fontSize: '0.85rem', color: horForm.hora_reduzida ? 'var(--accent-primary)' : 'var(--text-muted)' }}>{horForm.hora_reduzida ? 'Sim' : 'Não'}</span>
-                  </div>
+                  <label style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Início Noturno (opcional)</label>
+                  <input
+                    type="time"
+                    className="form-input"
+                    value={horForm.noturno_inicio || ''}
+                    onChange={e => setHorForm(prev => ({ ...prev, noturno_inicio: e.target.value }))}
+                    style={{ width: '100%' }}
+                  />
                 </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                  <label style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Fim Noturno (opcional)</label>
+                  <input
+                    type="time"
+                    className="form-input"
+                    value={horForm.noturno_fim || ''}
+                    onChange={e => setHorForm(prev => ({ ...prev, noturno_fim: e.target.value }))}
+                    style={{ width: '100%' }}
+                  />
+                </div>
+                {ehNoturno && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                    <label style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Hora Reduzida</label>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', height: '100%', paddingTop: '0.25rem' }}>
+                      <button onClick={() => setHorForm(prev => ({ ...prev, hora_reduzida: !prev.hora_reduzida }))} style={{
+                        width: '44px', height: '24px', borderRadius: '12px', border: 'none', cursor: 'pointer', position: 'relative',
+                        background: horForm.hora_reduzida ? 'var(--accent-primary)' : 'var(--glass-border)', transition: 'background 0.2s'
+                      }}>
+                        <div style={{
+                          width: '18px', height: '18px', borderRadius: '50%', background: '#fff', position: 'absolute', top: '3px',
+                          left: horForm.hora_reduzida ? '24px' : '2px', transition: 'left 0.2s', boxShadow: '0 1px 3px rgba(0,0,0,0.2)'
+                        }} />
+                      </button>
+                      <span style={{ fontSize: '0.85rem', color: horForm.hora_reduzida ? 'var(--accent-primary)' : 'var(--text-muted)' }}>{horForm.hora_reduzida ? 'Sim' : 'Não'}</span>
+                    </div>
+                  </div>
+                )}
               </>
             )}
             {showCompSemanal && (
@@ -507,6 +542,7 @@ export default function HorarioSection({ horarios, setHorarios, subTab, setSubTa
   const [horForm, setHorForm] = useState({
     nome: '', tipo: 'Fixa', ativo: true, compensacao_semanal: false,
     adicional_noturno: '', hora_reduzida: false, parametro_id: '',
+    noturno_inicio: '', noturno_fim: '', fechamento: '',
     considerar_feriado_dia_normal: false,
     qtd_dias_escala: 7, data_inicio_escala: '',
     dias_escala: Array.from({ length: 7 }, (_, i) => ({
@@ -527,6 +563,7 @@ export default function HorarioSection({ horarios, setHorarios, subTab, setSubTa
     setHorForm({
       nome: '', tipo: 'Fixa', ativo: true, compensacao_semanal: false,
       adicional_noturno: '', hora_reduzida: false, parametro_id: '',
+      noturno_inicio: '', noturno_fim: '', fechamento: '',
       considerar_feriado_dia_normal: false,
       qtd_dias_escala: 7, data_inicio_escala: '',
       dias_escala: Array.from({ length: 7 }, (_, i) => ({
@@ -563,6 +600,9 @@ export default function HorarioSection({ horarios, setHorarios, subTab, setSubTa
       compensacao_semanal: hor.compensacao_semanal || false,
       adicional_noturno: hor.adicional_noturno || '',
       hora_reduzida: hor.hora_reduzida || false,
+      noturno_inicio: hor.noturno_inicio || '',
+      noturno_fim: hor.noturno_fim || '',
+      fechamento: hor.fechamento || '',
       parametro_id: hor.parametro_id || '',
       considerar_feriado_dia_normal: hor.considerar_feriado_dia_normal || false,
       qtd_dias_escala: hor.qtd_dias_escala || 7,

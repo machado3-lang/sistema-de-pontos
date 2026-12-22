@@ -1265,3 +1265,21 @@ Conforme EC 141/2026 e Portaria MTE 2.041/2026 (art. 4º e art. 11, §§ 1º, 4�
 - **Apuração/Relatórios**: colunas separadas de **Falta** e **Atraso**;
   totais `totalFalta`, `totalAtraso`, `totalDebito` e `totalDSRDebito`.
 - Testes: 125 checks OK e build OK.
+
+---
+
+## 38. Horários — fechamento e noturno na Fixa (22/12/2026)
+
+- **Fechamento do Dia** (`horario.fechamento`, HH:MM) por horário:
+  - define até que horas a madrugada pertence ao dia atual;
+  - o motor usa esse limite ao puxar batidas do dia seguinte (substitui o
+    `geral.fechamento_horas` global, que vira fallback);
+  - salvo em `config` do horário (`pontoData`).
+- **Noturno na Fixa**:
+  - a escala Fixa agora exibe os campos opcionais **Adicional Noturno (%)**,
+    **Início Noturno** e **Fim Noturno** (além do fechamento);
+  - `Turno Noturno` continua como atalho/preset (com toggle de hora reduzida);
+  - `normalizarNoturno` já usa `noturno_inicio`/`noturno_fim` do horário quando
+    informados, com fallback aos parâmetros.
+- Nomes **Escala Flexível** e **Eventual** mantidos conforme definido.
+- Testes: 127 checks OK e build OK (fechamento por horário e Fixa noturna).

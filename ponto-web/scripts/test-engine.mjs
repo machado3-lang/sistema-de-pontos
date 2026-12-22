@@ -394,6 +394,26 @@ const diaTurnoSemReducao = E.calcularDia({
 check('turno noturno hora reduzida ativa', Math.round(diaTurnoReduzido.noturnoMin) === 480, diaTurnoReduzido.noturnoMin);
 check('turno noturno hora reduzida desativada', Math.round(diaTurnoSemReducao.noturnoMin) === 420, diaTurnoSemReducao.noturnoMin);
 
+const horarioComFechamento = { ...horarioNoturno, fechamento: '07:00' };
+const periodoNoturnoFechamento = E.calcularPeriodo({
+  funcionario: {}, doc: '12345678901', horario: horarioComFechamento, params: {},
+  dataInicio: '2026-10-26', dataFim: '2026-10-26',
+  marcacoes: [{ data: '2026-10-26', hora: '22:00' }, { data: '2026-10-27', hora: '06:00' }],
+});
+const linhaNoturnaFechamento = periodoNoturnoFechamento.linhas[0];
+check('fechamento do horario puxa madrugada', linhaNoturnaFechamento.extraMin === 60 && linhaNoturnaFechamento.trabalhadoMin === 480, { extra: linhaNoturnaFechamento.extraMin, trab: linhaNoturnaFechamento.trabalhadoMin });
+
+const horarioFixaNoturna = {
+  id: 12, tipo: 'Fixa', ativo: true, adicional_noturno: 25,
+  noturno_inicio: '22:00', noturno_fim: '05:00',
+  dias: { ...dias, seg: { ativo: true, periodos: [{ entrada: '22:00', saida: '05:00' }] } },
+};
+const diaFixaNoturna = E.calcularDia({
+  data: '2026-10-26', funcionario: {}, horario: horarioFixaNoturna, params,
+  marcacoes: [{ hora: '22:00' }, { hora: '05:00', __minutosAbs: 1740 }],
+});
+check('fixa aceita configuracao noturna propria', diaFixaNoturna.adicionalNoturno === 25 && Math.round(diaFixaNoturna.noturnoMin) === 480, { pct: diaFixaNoturna.adicionalNoturno, noturno: diaFixaNoturna.noturnoMin });
+
 const horarioDiaFlex = {
   ...horario,
   dias: { ...dias, sex: { ativo: true, comp: true, periodos: [{ entrada: '08:00', saida: '12:00' }, { entrada: '13:00', saida: '17:00' }] } },

@@ -505,9 +505,14 @@ export function calcularPeriodo({
       const finsCruzando = jornada.periodos
         .filter((p) => p.cruzaMeiaNoite)
         .map((p) => p.saidaMin % 1440);
+      const fechamentoHorario = horario?.fechamento
+        ? toMinutes(horario.fechamento)
+        : null;
       const limite = Math.max(
         ...finsCruzando,
-        (paramsNorm.geral.fechamento_horas || 5) * 60
+        fechamentoHorario !== null
+          ? fechamentoHorario
+          : (paramsNorm.geral.fechamento_horas || 5) * 60
       );
       for (const m of porData[proximo] || []) {
         if (consumidas.has(m.__id)) continue;
