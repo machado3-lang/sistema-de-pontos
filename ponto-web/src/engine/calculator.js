@@ -564,8 +564,8 @@ export function calcularPeriodo({
       const finsCruzando = jornada.periodos
         .filter((p) => p.cruzaMeiaNoite)
         .map((p) => p.saidaMin % 1440);
-      const fechamentoHorario = horario?.fechamento
-        ? toMinutes(horario.fechamento)
+      const fechamentoHorario = jornada.fechamento
+        ? toMinutes(jornada.fechamento)
         : null;
       const limite = Math.max(
         ...finsCruzando,

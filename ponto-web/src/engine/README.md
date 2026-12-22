@@ -223,7 +223,7 @@ cd ponto-web
 npm run test:engine
 ```
 
-Cobrem: dia normal, HE com faixas, domingo e feriado com percentuais próprios, feriado como dia normal, HE diurna/noturna, agrupamento por percentual, trabalho em folga configurável, tolerância CLT e simples, falta de dia inteiro, noturno, escala cíclica, DSR (2 dias, horas divididas e reflexo de HE em 1/6), banco (piso/teto), justificativas (6 tipos), proteção de DSR, inconsistências configuráveis e AFD 1510/671 (tipo 3, tipo 7, cabeçalho, empregado e trailer). São 140 checks (inclui os 21 exemplos oficiais do Secullum do Art. 58).
+Cobrem: dia normal, HE com faixas, domingo e feriado com percentuais próprios, feriado como dia normal, HE diurna/noturna, agrupamento por percentual, trabalho em folga configurável, tolerância CLT e simples, falta de dia inteiro, noturno, escala cíclica, DSR (2 dias, horas divididas e reflexo de HE em 1/6), banco (piso/teto), justificativas (6 tipos), proteção de DSR, inconsistências configuráveis e AFD 1510/671 (tipo 3, tipo 7, cabeçalho, empregado e trailer). São 141 checks (inclui os 21 exemplos oficiais do Secullum do Art. 58).
 
 ## Compatibilidade
 

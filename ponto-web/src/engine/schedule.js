@@ -62,7 +62,7 @@ export function normalizarNoturno(paramsNoturno = {}, horario = {}) {
   };
 }
 
-function resultado({ trabalha, motivo, periodos = [], cargaPrevistaMin, tipo = '', noturno, compensado = false }) {
+function resultado({ trabalha, motivo, periodos = [], cargaPrevistaMin, tipo = '', noturno, compensado = false, fechamento = '' }) {
   const normalizados = normalizarPeriodos(periodos);
   const carga = cargaPrevistaMin !== undefined
     ? Math.max(0, cargaPrevistaMin)
@@ -76,6 +76,7 @@ function resultado({ trabalha, motivo, periodos = [], cargaPrevistaMin, tipo = '
     intervaloPrevistoMin: intervaloEntrePeriodos(normalizados),
     noturno,
     compensado: !!compensado,
+    fechamento: fechamento || '',
   };
 }
 
@@ -120,7 +121,7 @@ export function resolverJornadaDoDia({
     : jornadaOverride;
   if (override && (override.periodos?.length || override.carga_diaria)) {
     if (override.folga || override.tipo === 'Folga') {
-      return resultado({ trabalha: false, motivo: 'jornada_folga', tipo: 'Jornada', noturno });
+      return resultado({ trabalha: false, motivo: 'jornada_folga', tipo: 'Jornada', noturno, fechamento: override.fechamento || horario?.fechamento || '' });
     }
     const modoPeriodos = override.modo_periodos !== false;
     const periodos = modoPeriodos ? (override.periodos || []) : [];
@@ -136,6 +137,7 @@ export function resolverJornadaDoDia({
       cargaPrevistaMin: carga,
       noturno,
       compensado: override.comp === true || !modoPeriodos,
+      fechamento: override.fechamento || horario?.fechamento || '',
     });
   }
 
@@ -143,7 +145,7 @@ export function resolverJornadaDoDia({
     return resultado({ trabalha: false, motivo: 'sem_horario', noturno });
   }
   if (horario.ativo === false) {
-    return resultado({ trabalha: false, motivo: 'inativo', tipo: horario.tipo, noturno });
+    return resultado({ trabalha: false, motivo: 'inativo', tipo: horario.tipo, noturno, fechamento: horario.fechamento || '' });
   }
 
   // 2) Eventual (jornada avulsa)
@@ -163,6 +165,7 @@ export function resolverJornadaDoDia({
       cargaPrevistaMin: carga,
       noturno,
       compensado: !modoPeriodos || ev.comp === true,
+      fechamento: ev.fechamento || horario.fechamento || '',
     });
   }
 
@@ -198,6 +201,7 @@ export function resolverJornadaDoDia({
       cargaPrevistaMin: carga,
       noturno,
       compensado: !modoPeriodos || diaEscala.comp === true,
+      fechamento: diaEscala.fechamento || horario.fechamento || '',
     });
   }
 
@@ -224,6 +228,7 @@ export function resolverJornadaDoDia({
       cargaPrevistaMin: carga,
       noturno,
       compensado: !modoPeriodos || item.comp === true,
+      fechamento: item.fechamento || horario.fechamento || '',
     });
   }
 
@@ -248,6 +253,7 @@ export function resolverJornadaDoDia({
         cargaPrevistaMin: carga,
         noturno,
         compensado: true,
+        fechamento: dia.fechamento || horario.fechamento || '',
       });
     }
   }
@@ -265,5 +271,6 @@ export function resolverJornadaDoDia({
     cargaPrevistaMin: carga,
     noturno,
     compensado: dia.comp === true,
+    fechamento: dia.fechamento || horario.fechamento || '',
   });
 }

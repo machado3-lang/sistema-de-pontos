@@ -403,6 +403,18 @@ const periodoNoturnoFechamento = E.calcularPeriodo({
 const linhaNoturnaFechamento = periodoNoturnoFechamento.linhas[0];
 check('fechamento do horario puxa madrugada', linhaNoturnaFechamento.extraMin === 60 && linhaNoturnaFechamento.trabalhadoMin === 480, { extra: linhaNoturnaFechamento.extraMin, trab: linhaNoturnaFechamento.trabalhadoMin });
 
+const horarioComFechamentoDia = {
+  ...horarioNoturno,
+  dias: { ...horarioNoturno.dias, seg: { ...horarioNoturno.dias.seg, fechamento: '07:00' } },
+};
+const periodoNoturnoFechamentoDia = E.calcularPeriodo({
+  funcionario: {}, doc: '12345678901', horario: horarioComFechamentoDia, params: {},
+  dataInicio: '2026-10-26', dataFim: '2026-10-26',
+  marcacoes: [{ data: '2026-10-26', hora: '22:00' }, { data: '2026-10-27', hora: '06:00' }],
+});
+const linhaNoturnaFechamentoDia = periodoNoturnoFechamentoDia.linhas[0];
+check('fechamento por dia da semana puxa madrugada', linhaNoturnaFechamentoDia.extraMin === 60 && linhaNoturnaFechamentoDia.trabalhadoMin === 480, { extra: linhaNoturnaFechamentoDia.extraMin, trab: linhaNoturnaFechamentoDia.trabalhadoMin });
+
 const horarioFixaNoturna = {
   id: 12, tipo: 'Fixa', ativo: true, adicional_noturno: 25,
   noturno_inicio: '22:00', noturno_fim: '05:00',

@@ -1342,3 +1342,24 @@ Conforme EC 141/2026 e Portaria MTE 2.041/2026 (art. 4º e art. 11, §§ 1º, 4�
   - débitos separados em falta de dia inteiro e atraso parcial;
   - mantém piso/teto e controle diário/mensal.
 - Testes: 140 checks OK e build OK.
+
+---
+
+## 41. Fechamento por dia e noturno em todos os horários (22/12/2026)
+
+- **Fechamento do Dia por linha**:
+  - cada dia da semana (Fixa/Turno Noturno) tem seu campo `fechamento`;
+  - cada dia da Escala Flexível (`dias_escala`) tem seu `fechamento`;
+  - o dia Eventual (`eventual.fechamento`) também tem o campo;
+  - campo global do horário removido da tela; `horario.fechamento` antigo
+    continua como fallback de compatibilidade;
+  - `resolverJornadaDoDia` devolve `fechamento` do dia efetivo e o motor usa
+    esse valor ao puxar batidas da madrugada.
+- **Noturno em todos os tipos**:
+  - `Adicional Noturno (%)`, `Início Noturno` e `Fim Noturno` agora aparecem
+    para todos os tipos de horário (Fixa, Escala Flexível, Turno Noturno e
+    Eventual);
+  - `Hora Reduzida` continua no preset Turno Noturno (demais tipos usam
+    `noturno.hora_reduzida_ativa` nos parâmetros).
+- Nomes **Escala Flexível** e **Eventual** mantidos.
+- Testes: 141 checks OK e build OK.
