@@ -119,6 +119,7 @@ function gerarLinhasFunc(doc, func, marcacoes, horarios, dataInicio, dataFim, co
       separarNoturno: params?.horas_extras?.separar_noturno !== false,
       agruparPorPercentual: params?.horas_extras?.agrupar_por_percentual !== false,
       horasNoturnas: l.horasNoturnas,
+      noturnoPorTipoDia: l.noturnoPorTipoDia || {},
       adicionalNoturno: l.adicionalNoturno,
       toleranciaAplicada: l.toleranciaMin,
       dsrMin: l.dsrMin,
@@ -142,6 +143,7 @@ function gerarLinhasFunc(doc, func, marcacoes, horarios, dataInicio, dataFim, co
     agruparPorPercentual: params?.horas_extras?.agrupar_por_percentual !== false,
     totalFalta: resultado.totais.totalFalta,
     totalNot: resultado.totais.totalNot,
+    noturnoPorTipoDia: resultado.totais.noturnoPorTipoDia || {},
     totalDSR: resultado.totais.totalDSR,
     totalDSRDescanso: resultado.totais.totalDSRDescanso,
     saldo: resultado.totais.saldo,
@@ -341,6 +343,11 @@ export default function RelatoriosTab({ usuario }) {
         acc.totalNot += t.totalNot;
         acc.totalExtraDiurno += t.totalExtraDiurno || 0;
         acc.totalExtraNoturno += t.totalExtraNoturno || 0;
+        for (const [tipo, dados] of Object.entries(t.noturnoPorTipoDia || {})) {
+          if (!acc._not[tipo]) acc._not[tipo] = { relogioMin: 0, reduzidoMin: 0 };
+          acc._not[tipo].relogioMin += dados.relogioMin || 0;
+          acc._not[tipo].reduzidoMin += dados.reduzidoMin || 0;
+        }
         for (const g of t.extrasPorPercentual || []) {
           const atual = acc._pct.get(g.pct) || { pct: g.pct, minutos: 0, diurnoMin: 0, noturnoMin: 0 };
           atual.minutos += g.minutos || 0;
@@ -349,13 +356,16 @@ export default function RelatoriosTab({ usuario }) {
           acc._pct.set(g.pct, atual);
         }
         return acc;
-      }, { totalTrab: 0, totalEsp: 0, totalHE: 0, totalFalta: 0, totalNot: 0, totalExtraDiurno: 0, totalExtraNoturno: 0, _pct: new Map() });
+      }, { totalTrab: 0, totalEsp: 0, totalHE: 0, totalFalta: 0, totalNot: 0, totalExtraDiurno: 0, totalExtraNoturno: 0, _pct: new Map(), _not: {} });
       const extrasPorPercentual = [...agg._pct.values()].filter(g => g.minutos > 0).sort((a, b) => a.pct - b.pct);
+      const noturnoPorTipoDia = agg._not;
       delete agg._pct;
+      delete agg._not;
       return {
         todos,
         ...agg,
         extrasPorPercentual,
+        noturnoPorTipoDia,
         separarNoturno: todos.every(t => t.separarNoturno !== false),
         agruparPorPercentual: todos.some(t => t.agruparPorPercentual !== false),
         saldo: agg.totalTrab - agg.totalEsp,
@@ -986,7 +996,16 @@ export default function RelatoriosTab({ usuario }) {
             </span>
           )}
           <span style={{ color: 'var(--danger)' }}>Faltas: {formatMinutos(dadosFunc.totalFalta)}</span>
-          <span style={{ color: 'var(--accent-primary)' }}>Noturno: {formatMinutos(dadosFunc.totalNot)}</span>
+          <span style={{ color: 'var(--accent-primary)' }}>
+            Noturno: {formatMinutos(dadosFunc.totalNot)}
+            {(() => {
+              const labels = { dias_uteis: 'Úteis', sabados: 'Sáb', domingos: 'Dom', feriados: 'Fer' };
+              const partes = Object.entries(dadosFunc.noturnoPorTipoDia || {})
+                .filter(([, d]) => Math.round(d.reduzidoMin || 0) > 0)
+                .map(([tipo, d]) => `${labels[tipo] || tipo} ${formatMinutos(d.reduzidoMin || 0)}`);
+              return partes.length > 0 ? ` (${partes.join(' · ')})` : '';
+            })()}
+          </span>
           <span style={{ color: dadosFunc.saldo > 0 ? 'var(--warning)' : dadosFunc.saldo < -30 ? 'var(--danger)' : 'var(--success)' }}>
             Saldo: {formatMinutos(Math.abs(dadosFunc.saldo))} ({dadosFunc.saldo >= 0 ? 'C' : 'D'})
           </span>

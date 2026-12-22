@@ -1141,3 +1141,31 @@ Conforme EC 141/2026 e Portaria MTE 2.041/2026 (art. 4º e art. 11, §§ 1º, 4�
 - Motor: 80 checks OK e build OK.
 - Ainda pendente (próximo passo): divisão por segmento de data/hora na virada
   normal ↔ domingo/feriado (item C).
+
+---
+
+## 34. Divisão por data/hora real na virada de dia (22/12/2026)
+
+- Novo módulo `engine/intervals.js`:
+  - converte pares em intervalos, subtrai os períodos previstos para achar os
+    trechos efetivamente extras (`trabalhado − previsto`);
+  - divide intervalos por **data real** (meia-noite) e pela janela noturna
+    (22h–05h), respeitando hora reduzida;
+  - reconcilia os trechos com o total de extra pós-tolerância.
+- Motor (`calculator.js`):
+  - cada trecho de extra é classificado pelo tipo de dia da **data real**
+    (`dias_uteis`, `sabados`, `domingos`, `feriados`) e recebe as faixas/percentuais
+    daquele tipo; numa virada normal → feriado o trecho do feriado usa o
+    percentual de feriado (e vice-versa);
+  - `extrasPorTipoDia` e `extrasPorPercentual` consolidam a quebra;
+  - `extraNoturnoMin`/`extraDiurnoMin` agora usam minutos-relógio (somam o
+    total de extra);
+  - `noturnoPorTipoDia` divide as horas noturnas por tipo de dia real
+    (útil/sábado/domingo/feriado), inclusive em viradas de data;
+  - batidas ímpares (saída após 00:00) também puxam automaticamente a batida
+    da madrugada do dia seguinte, mesmo quando o horário não cruza meia-noite.
+- Frontend:
+  - Apuração mostra a divisão noturna por tipo no card de Adicional Noturno;
+  - Espelho mostra a divisão noturna por tipo no rodapé.
+- Testes: viradas normal→feriado e feriado→normal (percentuais e noturno por
+  dia), com 86 checks OK e build OK.

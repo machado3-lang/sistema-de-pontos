@@ -213,7 +213,7 @@ const diaExtraNoturno = E.calcularDia({
   data: '2026-10-30', funcionario: {}, horario, params: paramsJanelaLonga,
   marcacoes: [{ hora: '08:00' }, { hora: '12:00' }, { hora: '13:00' }, { hora: '23:00' }],
 });
-check('extra diurna e noturna separadas', diaExtraNoturno.extraMin === 360 && diaExtraNoturno.extraNoturnoMin === 69 && diaExtraNoturno.extraDiurnoMin === 291, { total: diaExtraNoturno.extraMin, d: diaExtraNoturno.extraDiurnoMin, n: diaExtraNoturno.extraNoturnoMin });
+check('extra diurna e noturna separadas', diaExtraNoturno.extraMin === 360 && diaExtraNoturno.extraNoturnoMin === 60 && diaExtraNoturno.extraDiurnoMin === 300, { total: diaExtraNoturno.extraMin, d: diaExtraNoturno.extraDiurnoMin, n: diaExtraNoturno.extraNoturnoMin });
 
 const paramsNoturnoExtra = { geral: { fechamento_horas: 7 } };
 const periodoNoturnoExtra = E.calcularPeriodo({
@@ -249,6 +249,59 @@ const diaFolgaNormal = E.calcularDia({
   marcacoes: [{ hora: '08:00' }, { hora: '10:00' }],
 });
 check('trabalho em folga desativado usa tipo do dia', diaFolgaNormal.percentualHE === 50 && diaFolgaNormal.extraMin === 120, { pct: diaFolgaNormal.percentualHE, extra: diaFolgaNormal.extraMin });
+
+const horarioSextaNoturno = {
+  id: 7, tipo: 'Turno Noturno', ativo: true, adicional_noturno: 20,
+  dias: { ...dias, sex: { ativo: true, periodos: [{ entrada: '22:00', saida: '03:00' }] } },
+};
+const diaNormalParaFeriado = E.calcularDia({
+  data: '2026-10-30', funcionario: {}, horario: horarioSextaNoturno,
+  feriados: ['2026-10-31'],
+  params: {
+    horas_extras: {
+      dias_uteis: { faixa1_limite: 0, faixa1_pct: 50, faixa2_pct: 50 },
+      feriados: { faixa1_limite: 0, faixa1_pct: 70, faixa2_pct: 70 },
+    },
+  },
+  marcacoes: [{ hora: '22:00' }, { hora: '04:00', __minutosAbs: 1680 }],
+});
+check('virada normal para feriado usa percentual do feriado', diaNormalParaFeriado.extraMin === 60 && diaNormalParaFeriado.percentualHE === 70, { extra: diaNormalParaFeriado.extraMin, pct: diaNormalParaFeriado.percentualHE });
+check('virada normal para feriado divide noturno por dia', diaNormalParaFeriado.noturnoPorTipoDia.dias_uteis.relogioMin === 120 && diaNormalParaFeriado.noturnoPorTipoDia.feriados.relogioMin === 240, diaNormalParaFeriado.noturnoPorTipoDia);
+check('virada normal para feriado separa tipo no extra', diaNormalParaFeriado.extrasPorTipoDia.feriados?.minutos === 60, diaNormalParaFeriado.extrasPorTipoDia);
+
+const horarioSegundaNoturno = {
+  id: 8, tipo: 'Turno Noturno', ativo: true, adicional_noturno: 20,
+  dias: { ...dias, seg: { ativo: true, periodos: [{ entrada: '22:00', saida: '03:00' }] } },
+};
+const diaFeriadoParaNormal = E.calcularDia({
+  data: '2026-11-02', funcionario: {}, horario: horarioSegundaNoturno,
+  feriados: ['2026-11-02'],
+  params: {
+    horas_extras: {
+      dias_uteis: { faixa1_limite: 0, faixa1_pct: 50, faixa2_pct: 50 },
+      feriados: { faixa1_limite: 0, faixa1_pct: 70, faixa2_pct: 70 },
+    },
+  },
+  marcacoes: [{ hora: '22:00' }, { hora: '04:00', __minutosAbs: 1680 }],
+});
+const pct50 = diaFeriadoParaNormal.extrasPorPercentual.find(g => g.pct === 50);
+const pct70 = diaFeriadoParaNormal.extrasPorPercentual.find(g => g.pct === 70);
+check('virada feriado para normal separa percentuais', diaFeriadoParaNormal.extraMin === 360 && pct70?.minutos === 120 && pct50?.minutos === 240, diaFeriadoParaNormal.extrasPorPercentual);
+check('virada feriado para normal divide noturno por dia', diaFeriadoParaNormal.noturnoPorTipoDia.feriados.relogioMin === 120 && diaFeriadoParaNormal.noturnoPorTipoDia.dias_uteis.relogioMin === 240, diaFeriadoParaNormal.noturnoPorTipoDia);
+
+const periodoViradaImpar = E.calcularPeriodo({
+  funcionario: {}, doc: '12345678901', horario,
+  params: { clt_art58: { janela_minutos: 600 } },
+  dataInicio: '2026-10-30', dataFim: '2026-10-30',
+  marcacoes: [
+    { data: '2026-10-30', hora: '08:00' },
+    { data: '2026-10-30', hora: '12:00' },
+    { data: '2026-10-30', hora: '13:00' },
+    { data: '2026-10-31', hora: '01:00' },
+  ],
+});
+const linhaViradaImpar = periodoViradaImpar.linhas[0];
+check('virada por batida impar puxa dia seguinte', linhaViradaImpar.extraMin === 480 && linhaViradaImpar.noturnoPorTipoDia.sabados.relogioMin === 60, { extra: linhaViradaImpar.extraMin, not: linhaViradaImpar.noturnoPorTipoDia });
 
 const periodoDSR = E.calcularPeriodo({
   funcionario: {}, doc: '12345678901', horario, params,

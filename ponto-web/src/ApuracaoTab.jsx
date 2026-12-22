@@ -242,6 +242,7 @@ export default function ApuracaoTab({ usuario }) {
           separarNoturno: params?.horas_extras?.separar_noturno !== false,
           agruparPorPercentual: params?.horas_extras?.agrupar_por_percentual !== false,
           horasNoturnas: l.horasNoturnas,
+          noturnoPorTipoDia: l.noturnoPorTipoDia || {},
           adicionalNoturno: l.adicionalNoturno,
           toleranciaAplicada: l.toleranciaMin,
           dsrMin: l.dsrMin,
@@ -334,7 +335,8 @@ export default function ApuracaoTab({ usuario }) {
           extrasPorPercentual: info.extrasPorPercentual || [],
           separarNoturno: info.separarNoturno !== false,
           agruparPorPercentual: info.agruparPorPercentual !== false,
-          horasNoturnas: info.horasNoturnas, adicionalNoturno: info.adicionalNoturno,
+          horasNoturnas: info.horasNoturnas, noturnoPorTipoDia: info.noturnoPorTipoDia || {},
+          adicionalNoturno: info.adicionalNoturno,
           toleranciaAplicada: info.toleranciaAplicada,
         });
       }
@@ -868,6 +870,15 @@ export default function ApuracaoTab({ usuario }) {
                       <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Adicional Noturno</div>
                       <div style={{ fontSize: '1.1rem', fontWeight: 'bold', color: 'var(--accent-primary)' }}>{formatMinutos(selectedPendencia.horasNoturnas)}</div>
                       <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>{selectedPendencia.adicionalNoturno}% s/ {formatMinutos(selectedPendencia.horasNoturnas)}</div>
+                      {(() => {
+                        const labels = { dias_uteis: 'Úteis', sabados: 'Sáb', domingos: 'Dom', feriados: 'Fer' };
+                        const partes = Object.entries(selectedPendencia.noturnoPorTipoDia || {})
+                          .filter(([, d]) => Math.round(d.reduzidoMin || 0) > 0)
+                          .map(([tipo, d]) => `${labels[tipo] || tipo} ${formatMinutos(d.reduzidoMin || 0)}`);
+                        return partes.length > 0 ? (
+                          <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>{partes.join(' · ')}</div>
+                        ) : null;
+                      })()}
                     </div>
                   )}
                   {selectedPendencia.toleranciaAplicada > 0 && (

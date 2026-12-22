@@ -15,4 +15,5 @@ export * from './inconsistencies.js';
 export * from './dsr.js';
 export * from './bank.js';
 export * from './calculator.js';
+export * from './intervals.js';
 export * from './afd.js';

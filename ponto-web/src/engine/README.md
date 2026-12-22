@@ -67,8 +67,9 @@ const linha = calcularDia({
 | `abonoMin`, `ajusteMin`, `saldoDiaMin`, `protegeDSR` | efeito das justificativas |
 | `justificativas` | lançamentos aplicados e efeito de cada um |
 | `extraFaixa1`, `extraFaixa2`, `faixa1Pct`, `faixa2Pct`, `percentualHE` | faixas de HE |
-| `extraDiurnoMin`, `extraNoturnoMin` | separação de HE |
-| `noturnoMin`, `noturnoRelogioMin`, `adicionalNoturno`, `horasNoturnas` | noturno |
+| `extraDiurnoMin`, `extraNoturnoMin` | separação de HE (minutos-relógio; `extraDiurno + extraNoturno = extraMin`) |
+| `extrasPorPercentual`, `extrasPorTipoDia` | agrupamento por percentual e quebra por tipo de dia real (virada de data) |
+| `noturnoMin`, `noturnoRelogioMin`, `noturnoPorTipoDia`, `adicionalNoturno`, `horasNoturnas` | noturno e divisão por tipo de dia real |
 | `toleranciaMin`, `toleranciaAplicada` | tolerância aplicada |
 | `intervaloPrevistoMin`, `intervaloRealMin`, `intervaloFaltanteMin` | intervalos |
 | `ocorrencias`, `memoria` | auditoria |
@@ -221,7 +222,7 @@ cd ponto-web
 npm run test:engine
 ```
 
-Cobrem: dia normal, HE com faixas, domingo e feriado com percentuais próprios, feriado como dia normal, HE diurna/noturna, agrupamento por percentual, trabalho em folga configurável, tolerância CLT e simples, falta de dia inteiro, noturno, escala cíclica, DSR (2 dias, horas divididas e reflexo de HE em 1/6), banco (piso/teto), justificativas (6 tipos), proteção de DSR, inconsistências configuráveis e AFD 1510/671 (tipo 3, tipo 7, cabeçalho, empregado e trailer). São 80 checks.
+Cobrem: dia normal, HE com faixas, domingo e feriado com percentuais próprios, feriado como dia normal, HE diurna/noturna, agrupamento por percentual, trabalho em folga configurável, tolerância CLT e simples, falta de dia inteiro, noturno, escala cíclica, DSR (2 dias, horas divididas e reflexo de HE em 1/6), banco (piso/teto), justificativas (6 tipos), proteção de DSR, inconsistências configuráveis e AFD 1510/671 (tipo 3, tipo 7, cabeçalho, empregado e trailer). São 86 checks.
 
 ## Compatibilidade
 

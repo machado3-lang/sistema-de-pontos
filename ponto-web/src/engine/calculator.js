@@ -16,6 +16,12 @@ import { calcularFaltas } from './absence.js';
 import { aplicarJustificativas } from './justification.js';
 import { calcularDSR } from './dsr.js';
 import { calcularBanco } from './bank.js';
+import {
+  intervalosDosPares,
+  subtrairIntervalos,
+  segmentarPorDataENoturno,
+  alocarMinutosInteiros,
+} from './intervals.js';
 
 function calcularIntervalo({ pares = [], jornada, params = {} }) {
   if (!pares.length) return { realMin: 0, faltanteMin: 0 };
@@ -71,11 +77,10 @@ export function calcularDia({
   const tipoDia = dayType(data, feriados);
   const previstoMin = descartado ? 0 : jornada.cargaPrevistaMin;
   const temBatidas = batidas.length > 0;
-  const feriadoComoNormal = isHoliday(data, feriados) && (
-    params?.geral?.trabalha_feriado === true
+  const trabalhaFeriadoFlag = params?.geral?.trabalha_feriado === true
     || horario?.trabalha_feriado === true
-    || horario?.considerar_feriado_dia_normal === true
-  );
+    || horario?.considerar_feriado_dia_normal === true;
+  const feriadoComoNormal = isHoliday(data, feriados) && trabalhaFeriadoFlag;
   let tipoParaExtras = tipoDia;
   const trabalhoFolgaAtivo = params?.horas_extras?.trabalho_em_folga?.ativo !== false;
   if (!jornada.trabalha && temBatidas && jornada.motivo === 'folga') {
@@ -125,21 +130,118 @@ export function calcularDia({
     periodos: [],
     noturno: jornada.noturno,
   });
-  const noturnoPrevisto = calcularNoturno({
-    pares: [],
-    periodos: jornada.periodos || [],
-    noturno: jornada.noturno,
-  });
-  // Parcela noturna que excede a jornada noturna prevista.
-  const noturnoExtraRelogio = Math.max(0, noturno.relogioMin - noturnoPrevisto.relogioMin);
-  const noturnoExtraMin = Math.round(noturnoExtraRelogio * (noturno.fator || 1));
+  const workedIntervals = intervalosDosPares(tol.pares);
+  const tipoCalendarioParaData = (actualDate) => {
+    const dt = dayType(actualDate, feriados);
+    if (dt === 'feriados' && trabalhaFeriadoFlag) return 'dias_uteis';
+    return dt;
+  };
+  const tipoParaData = (actualDate, offset) => (
+    offset === 0 ? tipoParaExtras : tipoCalendarioParaData(actualDate)
+  );
 
-  const extras = calcularExtras({
-    extraMin: tol.extraMin,
-    tipoDia: tipoParaExtras,
-    params,
-    noturnoMin: noturnoExtraMin,
+  // Divisão das horas noturnas por tipo de data real (útil/sábado/domingo/feriado).
+  const segmentosNoturnos = segmentarPorDataENoturno(workedIntervals, {
+    dataBase: data,
+    feriados,
+    noturno: jornada.noturno,
+    tipoParaData: (actualDate) => tipoCalendarioParaData(actualDate),
   });
+  const noturnoPorTipoDia = {
+    dias_uteis: { relogioMin: 0, reduzidoMin: 0 },
+    sabados: { relogioMin: 0, reduzidoMin: 0 },
+    domingos: { relogioMin: 0, reduzidoMin: 0 },
+    feriados: { relogioMin: 0, reduzidoMin: 0 },
+  };
+  for (const seg of segmentosNoturnos) {
+    if (!seg.noturno) continue;
+    const tipo = seg.tipoDia;
+    if (!noturnoPorTipoDia[tipo]) noturnoPorTipoDia[tipo] = { relogioMin: 0, reduzidoMin: 0 };
+    noturnoPorTipoDia[tipo].relogioMin += seg.minutos;
+    noturnoPorTipoDia[tipo].reduzidoMin += seg.minutos * (noturno.fator || 1);
+  }
+
+  // Extrai os trechos efetivamente extras (trabalhado − previsto) e os divide
+  // por data real e janela noturna.
+  const scheduledIntervals = (jornada.periodos || []).map((p) => [p.entradaMin, p.saidaMin]);
+  const rawExtraIntervals = subtrairIntervalos(workedIntervals, scheduledIntervals);
+  let segmentosExtra = [];
+  if (tol.extraMin > 0 && rawExtraIntervals.length > 0) {
+    const brutos = segmentarPorDataENoturno(rawExtraIntervals, {
+      dataBase: data,
+      feriados,
+      noturno: jornada.noturno,
+      tipoParaData,
+    });
+    segmentosExtra = alocarMinutosInteiros(brutos, tol.extraMin);
+  } else if (tol.extraMin > 0) {
+    segmentosExtra = [{
+      data,
+      tipoDia: tipoParaExtras,
+      noturno: false,
+      minutos: Math.round(tol.extraMin),
+    }];
+  }
+
+  const porTipoExtra = {};
+  for (const seg of segmentosExtra) {
+    if (!porTipoExtra[seg.tipoDia]) {
+      porTipoExtra[seg.tipoDia] = { minutos: 0, diurnoMin: 0, noturnoMin: 0 };
+    }
+    const bucket = porTipoExtra[seg.tipoDia];
+    bucket.minutos += seg.minutos;
+    if (seg.noturno) bucket.noturnoMin += seg.minutos;
+    else bucket.diurnoMin += seg.minutos;
+  }
+
+  const mapaPct = new Map();
+  const extrasPorTipoDia = {};
+  let extraDiurnoTotal = 0;
+  let extraNoturnoTotal = 0;
+  for (const [tipoDiaSeg, dados] of Object.entries(porTipoExtra)) {
+    const res = calcularExtras({
+      extraMin: dados.minutos,
+      tipoDia: tipoDiaSeg,
+      params,
+      noturnoMin: dados.noturnoMin,
+    });
+    extrasPorTipoDia[tipoDiaSeg] = {
+      minutos: dados.minutos,
+      diurnoMin: res.extraDiurnoMin,
+      noturnoMin: res.extraNoturnoMin,
+      faixas: res.faixas,
+    };
+    for (const faixa of res.faixas) {
+      if (!mapaPct.has(faixa.pct)) {
+        mapaPct.set(faixa.pct, { pct: faixa.pct, minutos: 0, diurnoMin: 0, noturnoMin: 0 });
+      }
+      const grupo = mapaPct.get(faixa.pct);
+      grupo.minutos += faixa.minutos;
+      grupo.diurnoMin += faixa.diurnoMin || 0;
+      grupo.noturnoMin += faixa.noturnoMin || 0;
+    }
+    extraDiurnoTotal += res.extraDiurnoMin || 0;
+    extraNoturnoTotal += res.extraNoturnoMin || 0;
+  }
+  const extrasConsolidados = [...mapaPct.values()]
+    .filter((g) => g.minutos > 0)
+    .sort((a, b) => a.pct - b.pct);
+  const totalExtraConsolidado = extrasConsolidados.reduce((acc, g) => acc + g.minutos, 0);
+  const percentualConsolidado = totalExtraConsolidado > 0
+    ? Math.round(extrasConsolidados.reduce((acc, g) => acc + g.minutos * g.pct, 0) / totalExtraConsolidado)
+    : 0;
+  const extras = {
+    extraMin: totalExtraConsolidado,
+    faixas: extrasConsolidados,
+    percentualMedio: percentualConsolidado,
+    extraFaixa1: extrasConsolidados[0]?.minutos || 0,
+    extraFaixa2: extrasConsolidados.slice(1).reduce((acc, g) => acc + g.minutos, 0),
+    faixa1Pct: extrasConsolidados[0]?.pct || 0,
+    faixa2Pct: extrasConsolidados[1]?.pct || 0,
+    extraDiurnoMin: extraDiurnoTotal,
+    extraNoturnoMin: extraNoturnoTotal,
+    extrasPorTipoDia,
+  };
 
   const faltas = calcularFaltas({
     previstoMin,
@@ -267,6 +369,7 @@ export function calcularDia({
 
     noturnoMin: noturno.reduzidoMin,
     noturnoRelogioMin: noturno.relogioMin,
+    noturnoPorTipoDia,
     adicionalNoturno: noturno.adicionalPct,
     horasNoturnas: Math.round(noturno.reduzidoMin),
 
@@ -278,7 +381,17 @@ export function calcularDia({
     extraDiurnoMin: Math.round(extras.extraDiurnoMin * proporcaoExtra),
     extraNoturnoMin: Math.round(extras.extraNoturnoMin * proporcaoExtra),
     extrasPorPercentual,
-    tipoHora: extraFinalMin > 0 ? tipoParaExtras : '',
+    extrasPorTipoDia: Object.fromEntries(Object.entries(extras.extrasPorTipoDia || {}).map(([tipo, dados]) => [
+      tipo,
+      {
+        minutos: Math.round((dados.minutos || 0) * proporcaoExtra),
+        diurnoMin: Math.round((dados.diurnoMin || 0) * proporcaoExtra),
+        noturnoMin: Math.round((dados.noturnoMin || 0) * proporcaoExtra),
+      },
+    ])),
+    tipoHora: extraFinalMin > 0
+      ? (Object.keys(extrasPorTipoDia).length > 1 ? 'misto' : Object.keys(extrasPorTipoDia)[0] || tipoParaExtras)
+      : '',
 
     intervaloPrevistoMin: jornada.intervaloPrevistoMin,
     intervaloRealMin: intervalo.realMin,
@@ -354,7 +467,8 @@ export function calcularPeriodo({
 
     let marcacoesDia = (porData[data] || []).filter((m) => !consumidas.has(m.__id));
 
-    // Turnos que cruzam a meia-noite: puxa batidas madrugada do dia seguinte.
+    // Turnos que cruzam a meia-noite ou batida ímpar (saída após 00:00):
+    // puxa batidas da madrugada do dia seguinte.
     const jornada = resolverJornadaDoDia({
       horario,
       data,
@@ -363,7 +477,10 @@ export function calcularPeriodo({
       feriados,
       params: paramsNorm,
     });
-    if (jornada.trabalha && jornada.periodos.some((p) => p.cruzaMeiaNoite)) {
+    const turnoCruzaMeiaNoite = jornada.trabalha
+      && jornada.periodos.some((p) => p.cruzaMeiaNoite);
+    const batidaImparAberta = marcacoesDia.length % 2 === 1;
+    if (turnoCruzaMeiaNoite || batidaImparAberta) {
       const proximo = addDays(data, 1);
       const finsCruzando = jornada.periodos
         .filter((p) => p.cruzaMeiaNoite)
@@ -451,8 +568,19 @@ export function resumirLinhas(linhas = [], banco = null) {
     totalAbono: 0,
     totalAjuste: 0,
   };
+  const noturnoPorTipoDia = {
+    dias_uteis: { relogioMin: 0, reduzidoMin: 0 },
+    sabados: { relogioMin: 0, reduzidoMin: 0 },
+    domingos: { relogioMin: 0, reduzidoMin: 0 },
+    feriados: { relogioMin: 0, reduzidoMin: 0 },
+  };
 
   for (const l of linhas) {
+    for (const [tipo, dados] of Object.entries(l.noturnoPorTipoDia || {})) {
+      if (!noturnoPorTipoDia[tipo]) noturnoPorTipoDia[tipo] = { relogioMin: 0, reduzidoMin: 0 };
+      noturnoPorTipoDia[tipo].relogioMin += dados.relogioMin || 0;
+      noturnoPorTipoDia[tipo].reduzidoMin += dados.reduzidoMin || 0;
+    }
     t.totalPrevisto += l.previstoMin || 0;
     t.totalTrabalhado += l.trabalhadoMin || 0;
     t.totalNormais += l.normaisMin || 0;
@@ -484,6 +612,7 @@ export function resumirLinhas(linhas = [], banco = null) {
     totalNot: t.totalNoturno,
     totalDSR: t.totalDSR,
     totalDSRDescanso: t.totalDSRDescanso,
+    noturnoPorTipoDia,
     extrasPorPercentual: agruparExtrasPorPercentual(linhas),
   };
 }
