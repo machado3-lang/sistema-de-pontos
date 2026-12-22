@@ -8,7 +8,12 @@
  * - Desconto de DSR por faltas (estilo EzPoint/RHiD):
  *   - por horas de falta na semana (`maximo_faltas_horas`);
  *   - opcionalmente somente dias inteiros de falta;
- *   - modo integral (perde ao atingir o limite) ou proporcional.
+ *   - modo integral (perde ao atingir o limite) ou proporcional;
+ *   - ao perder, o débito é consolidado em um único dia com o total semanal
+ *     (ex.: 07:00), sem dividir em dois débitos parciais;
+ *   - feriados da semana podem ser descontados conforme `desconto_feriados`:
+ *     `nunca`, `somente_descanso` (valor do DSR) ou `horas_normais` (carga
+ *     normal do dia do feriado).
  */
 
 import {
@@ -81,6 +86,7 @@ export function calcularDSR({ linhas = [], params = {} } = {}) {
   let dsrTotal = 0;
   let dsrDescansoMin = 0;
   let dsrDebitoMin = 0;
+  let dsrDebitoFeriadoMin = 0;
   const porData = {};
   const descansoPorData = {};
   const descansoBrutoPorData = {};
@@ -147,22 +153,68 @@ export function calcularDSR({ linhas = [], params = {} } = {}) {
     valor *= (1 - fatorDesconto);
 
     // DSR fixo: credita/desconta nos dias configurados de descanso.
+    // Ao perder o DSR, o desconto é consolidado em um único dia com o total
+    // semanal (ex.: 07:00), em vez de dois débitos parciais de 03:30.
+    const linhasDsr = dias.filter((l) => {
+      const key = weekdayKey(l.data);
+      if (!diasCfg.includes(key)) return false;
+      if (!((horasCfg.porDia[key] || 0) > 0)) return false;
+      return l.trabalha === false || l.trabalha === undefined;
+    });
     let debitoGrupo = 0;
-    for (const linha of dias) {
-      const minutosDia = horasCfg.porDia[weekdayKey(linha.data)] || 0;
-      if (minutosDia <= 0) continue;
-      const ehDescanso = linha.trabalha === false || linha.trabalha === undefined;
-      if (!ehDescanso) continue;
-      const bruto = minutosDia;
-      const debito = Math.round(bruto * fatorDesconto);
-      const liquido = bruto - debito;
-      descansoBrutoPorData[linha.data] = (descansoBrutoPorData[linha.data] || 0) + bruto;
-      descansoPorData[linha.data] = (descansoPorData[linha.data] || 0) + liquido;
-      dsrDebitoPorData[linha.data] = (dsrDebitoPorData[linha.data] || 0) + debito;
-      if (fatorDesconto > 0) dsrPerdidoPorData[linha.data] = true;
+    let debitoFeriadoGrupo = 0;
+    if (fatorDesconto > 0 && linhasDsr.length > 0) {
+      const totalBruto = linhasDsr.reduce(
+        (acc, l) => acc + (horasCfg.porDia[weekdayKey(l.data)] || 0),
+        0
+      );
+      const alvo = linhasDsr[0];
+      const debito = Math.round(totalBruto * fatorDesconto);
+      const liquido = totalBruto - debito;
+      descansoBrutoPorData[alvo.data] = totalBruto;
+      descansoPorData[alvo.data] = liquido;
+      dsrDebitoPorData[alvo.data] = debito;
+      dsrPerdidoPorData[alvo.data] = true;
       dsrDescansoMin += liquido;
       dsrDebitoMin += debito;
       debitoGrupo += debito;
+
+      // Desconto adicional em feriados da semana, conforme parâmetro:
+      // - nunca: não desconta feriado;
+      // - somente_descanso: desconta o valor do DSR (horas de descanso);
+      // - horas_normais: desconta a carga normal do dia do feriado.
+      const modoFeriado = cfg.desconto_feriados || 'nunca';
+      if (modoFeriado !== 'nunca') {
+        for (const l of dias) {
+          const ehFeriado = l.tipoDia === 'feriados' || l.motivo === 'feriado';
+          if (!ehFeriado) continue;
+          const key = weekdayKey(l.data);
+          // Feriado que coincide com dia de DSR já está incluído no total acima.
+          if (diasCfg.includes(key)) continue;
+          let valorFeriado = 0;
+          if (modoFeriado === 'somente_descanso') {
+            valorFeriado = horasCfg.totalMin;
+          } else if (modoFeriado === 'horas_normais') {
+            valorFeriado = Math.max(0, Math.round(Number(l.cargaNormalDiaMin ?? l.previstoMin ?? 0)));
+          }
+          if (valorFeriado <= 0) continue;
+          const debitoFeriado = Math.round(valorFeriado * fatorDesconto);
+          if (debitoFeriado <= 0) continue;
+          dsrDebitoPorData[l.data] = (dsrDebitoPorData[l.data] || 0) + debitoFeriado;
+          dsrPerdidoPorData[l.data] = true;
+          dsrDebitoMin += debitoFeriado;
+          debitoGrupo += debitoFeriado;
+          debitoFeriadoGrupo += debitoFeriado;
+          dsrDebitoFeriadoMin += debitoFeriado;
+        }
+      }
+    } else {
+      for (const linha of linhasDsr) {
+        const bruto = horasCfg.porDia[weekdayKey(linha.data)] || 0;
+        descansoBrutoPorData[linha.data] = (descansoBrutoPorData[linha.data] || 0) + bruto;
+        descansoPorData[linha.data] = (descansoPorData[linha.data] || 0) + bruto;
+        dsrDescansoMin += bruto;
+      }
     }
 
     dsrTotal += valor;
@@ -178,6 +230,7 @@ export function calcularDSR({ linhas = [], params = {} } = {}) {
       fatorDesconto,
       perdeuDSR: fatorDesconto > 0,
       dsrDebitoMin: debitoGrupo,
+      dsrDebitoFeriadoMin: debitoFeriadoGrupo,
       valor,
     });
 
@@ -195,6 +248,7 @@ export function calcularDSR({ linhas = [], params = {} } = {}) {
     porData,
     dsrDescansoMin,
     dsrDebitoMin,
+    dsrDebitoFeriadoMin,
     descansoPorData,
     descansoBrutoPorData,
     dsrDebitoPorData,

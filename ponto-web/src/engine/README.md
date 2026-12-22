@@ -198,15 +198,14 @@ import {
 
 ## Parâmetros principais (`DEFAULT_PARAMS`)
 
-- `geral`: fechamento, arredondamento, ponto por exceção, feriado trabalhado.
-- `noturno`: adicional, hora reduzida (`hora_reduzida_ativa`), janela.
-- `horas_extras`: faixas por tipo de dia (`dias_uteis`, `sabados`, `domingos`, `feriados`, `trabalho_em_folga`), acúmulo, separação diurna/noturna (`separar_noturno`) e agrupamento por percentual (`agrupar_por_percentual`). `trabalho_em_folga` tem `ativo` + faixas próprias (ex.: 120%); quando desativado usa o tipo do dia. Parâmetros antigos com `domingos_feriados` são migrados para `domingos` + `feriados`.
-- `geral`: fechamento, arredondamento, ponto por exceção, `trabalha_feriado` (considerar feriado como dia normal).
+- `geral`: `fechamento_horas` (fallback de fechamento da madrugada quando o dia do horário não tem `fechamento`), `arredondamento_minutos` e `email_aej` são preenchidos pela aba global **Configurações** (mesclados pelo frontend em `geral`) e usados no motor; `trabalha_feriado` (considerar feriado como dia normal) e `ponto_por_excecao` (reservado, ainda não implementado) ficam em Parâmetros.
+- `noturno`: adicional, hora reduzida (`hora_reduzida_ativa`), janela. Turno Noturno sempre aplica o adicional (não há como desligar).
+- `horas_extras`: faixas por tipo de dia (`dias_uteis`, `sabados`, `domingos`, `feriados`, `trabalho_em_folga`), separação diurna/noturna (`separar_noturno`) e agrupamento por percentual (`agrupar_por_percentual`). `trabalho_em_folga` tem `ativo` + faixas próprias (ex.: 120%); quando desativado usa o tipo do dia. Parâmetros antigos com `domingos_feriados` são migrados para `domingos` + `feriados`. O cálculo é diário; `acumulo: 'mensal'`/`distribuirExtrasAcumuladas` são legado e não são chamados pelo motor.
 - `banco_horas`: piso, teto, controle diário/mensal, multiplicador, `creditos_dias` (dias úteis/sábado/domingo/feriado/folga), `extras_para_banco` (todas/1ª/última faixa), `credito_modo` (integral/excedente/a_partir_limite/percentual com `credito_apos_min`/`credito_percentual`) e débitos separados por `incluir_faltas` (dia inteiro) e `incluir_atrasos` (parcial).
 - `faltas_atrasos`: `nao_descontar_faltas_de_normais`. O débito é separado em `faltaMin` (dia inteiro) e `atrasoMin` (parcial); `debitoMin` é o total. Tolerâncias ficam em `clt_art58`; desconto de DSR fica em `dsr`.
-- `clt_art58`: método, limites por batida/dia, janela de casamento. No modo `clt_completo` segue Art. 58 + Súmula 366/TST (exemplos Secullum): desvio >5min por batida conta automaticamente; desvios ≤5min só contam se a soma diária da coluna passar de 10min; ausência de marcação é falta direta; marcações inesperadas são extra direto; dias compensados ficam fora dessa conta.
+- `clt_art58`: método, `tolerancia_entrada_minutos`/`tolerancia_saida_minutos` (simples), `limite_por_batida_minutos`, `limite_diario_minutos`, `janela_minutos`. No modo `clt_completo` segue Art. 58 + Súmula 366/TST (exemplos Secullum): desvio >5min por batida conta automaticamente; desvios ≤5min só contam se a soma diária da coluna passar de 10min; ausência de marcação é falta direta; marcações inesperadas são extra direto; dias compensados ficam fora dessa conta.
 - `intervalo`: `tolerancia_minutos`, `interjornada_minima` (padrão `11:00`), `interjornada_extra_ativa`, `interjornada_dsr_ativa`, `interjornada_dsr_minima` (padrão `35:00`), `interjornada_dsr_extra_ativa`.
-- `dsr`: `dias_semana` (dois dias do DSR), `horas_total` (total semanal dividido entre os dias), percentual sobre o reflexo de 1/6 das HE, feriados, módulo, `primeiro_dia_semana`, `descontar_faltas`, `maximo_faltas_horas` (horas na semana; `null` = não descontar; `0` = qualquer falta), `descontar_somente_dia_inteiro` e `modo_desconto` (`integral`/`proporcional`). Gera `dsrDebitoMin`/`dsrPerdido` por dia.
+- `dsr`: `dias_semana` (dois dias do DSR), `horas_total` (total semanal; na semana normal é dividido entre os dias, ex.: 07:00 → 03:30 + 03:30), percentual sobre o reflexo de 1/6 das HE, feriados, módulo, `primeiro_dia_semana`, `descontar_faltas`, `maximo_faltas_horas` (horas na semana; `null` = não descontar; `0` = qualquer falta), `descontar_somente_dia_inteiro`, `modo_desconto` (`integral`/`proporcional`) e `desconto_feriados` (`nunca` / `somente_descanso` / `horas_normais`). Ao perder o DSR, o débito é consolidado em **um único dia** com o total semanal (ex.: 07:00) e `dsrPerdido` só marca esse dia; em semana com feriado, `desconto_feriados` define se desconta no feriado o valor do DSR (`somente_descanso`) ou a carga normal do dia (`horas_normais`), sem duplicar feriado que coincide com dia de DSR. Gera `dsrDebitoMin`/`dsrPerdido` por dia e `dsrDebitoFeriadoMin` no resultado.
 
 ## Como adicionar uma regra
 
@@ -223,7 +222,7 @@ cd ponto-web
 npm run test:engine
 ```
 
-Cobrem: dia normal, HE com faixas, domingo e feriado com percentuais próprios, feriado como dia normal, HE diurna/noturna, agrupamento por percentual, trabalho em folga configurável, tolerância CLT e simples, falta de dia inteiro, noturno, escala cíclica, DSR (2 dias, horas divididas e reflexo de HE em 1/6), banco (piso/teto), justificativas (6 tipos), proteção de DSR, inconsistências configuráveis e AFD 1510/671 (tipo 3, tipo 7, cabeçalho, empregado e trailer). São 141 checks (inclui os 21 exemplos oficiais do Secullum do Art. 58).
+Cobrem: dia normal, HE com faixas, domingo e feriado com percentuais próprios, feriado como dia normal, HE diurna/noturna, agrupamento por percentual, trabalho em folga configurável, tolerância CLT e simples, falta de dia inteiro, noturno, escala cíclica, DSR (2 dias, horas divididas e reflexo de HE em 1/6), banco (piso/teto), justificativas (6 tipos), proteção de DSR, inconsistências configuráveis e AFD 1510/671 (tipo 3, tipo 7, cabeçalho, empregado e trailer). São 149 checks (inclui os 21 exemplos oficiais do Secullum do Art. 58).
 
 ## Compatibilidade
 

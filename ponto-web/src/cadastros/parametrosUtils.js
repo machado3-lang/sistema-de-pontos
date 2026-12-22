@@ -19,20 +19,40 @@ import {
   calcularDSR as calcularDSREngine,
   calcularDia,
 } from '../engine/index.js';
+import { configuracoesDoCache } from '../data/pontoData';
+
+/**
+ * Mescla as configurações globais (aba Configurações) no objeto de parâmetros
+ * usado pelo motor. Os parâmetros vinculados ao horário continuam mandando no
+ * cálculo; apenas os campos técnicos globais entram em `geral`.
+ */
+export function aplicarConfiguracoesGlobais(params) {
+  const base = params && typeof params === 'object' ? params : {};
+  const cfg = configuracoesDoCache();
+  return {
+    ...base,
+    geral: {
+      ...(base.geral || {}),
+      email_aej: cfg.email_aej,
+      arredondamento_minutos: cfg.arredondamento_minutos,
+      fechamento_horas: cfg.fechamento_horas,
+    },
+  };
+}
 
 function carregarParametros(id) {
   try {
     const list = JSON.parse(localStorage.getItem('ponto_parametros_list')) || [];
     if (list.length === 0) {
       const antigo = JSON.parse(localStorage.getItem('ponto_parametros_config'));
-      if (antigo) return antigo;
+      if (antigo) return aplicarConfiguracoesGlobais(antigo);
       return getPadrao();
     }
     if (id !== undefined && id !== null && id !== '') {
       const found = list.find(i => String(i.id) === String(id));
-      if (found) return found.config;
+      if (found) return aplicarConfiguracoesGlobais(found.config);
     }
-    return list[0].config;
+    return aplicarConfiguracoesGlobais(list[0].config);
   } catch {
     return getPadrao();
   }
@@ -178,7 +198,7 @@ function calcularToleranciaArt58(batidas, horario, dateStr, dataInicioEscala, pa
 class PeriodoApuracao {
   constructor(dateStr, params) {
     this.dateStr = dateStr;
-    this.params = normalizarParams(params);
+    this.params = normalizarParams(aplicarConfiguracoesGlobais(params));
     this.batidas = [];
     this.horario = null;
     this.dataInicioEscala = '';
@@ -224,7 +244,7 @@ function carregarParametrosPorId(id) {
   try {
     const list = JSON.parse(localStorage.getItem('ponto_parametros_list')) || [];
     const found = list.find(i => String(i.id) === String(id));
-    if (found) return found.config;
+    if (found) return aplicarConfiguracoesGlobais(found.config);
   } catch {
     // localStorage indisponível ou JSON inválido: usa o padrão.
   }
@@ -243,8 +263,8 @@ function carregarParametrosMap() {
   try {
     const list = JSON.parse(localStorage.getItem('ponto_parametros_list')) || [];
     const map = {};
-    list.forEach(i => { map[String(i.id)] = i.config; });
-    if (list.length > 0) map['_default'] = list[0].config;
+    list.forEach(i => { map[String(i.id)] = aplicarConfiguracoesGlobais(i.config); });
+    if (list.length > 0) map['_default'] = map[String(list[0].id)];
     return map;
   } catch {
     return {};

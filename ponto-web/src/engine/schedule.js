@@ -62,7 +62,7 @@ export function normalizarNoturno(paramsNoturno = {}, horario = {}) {
   };
 }
 
-function resultado({ trabalha, motivo, periodos = [], cargaPrevistaMin, tipo = '', noturno, compensado = false, fechamento = '' }) {
+function resultado({ trabalha, motivo, periodos = [], cargaPrevistaMin, cargaNormalMin, tipo = '', noturno, compensado = false, fechamento = '' }) {
   const normalizados = normalizarPeriodos(periodos);
   const carga = cargaPrevistaMin !== undefined
     ? Math.max(0, cargaPrevistaMin)
@@ -73,6 +73,9 @@ function resultado({ trabalha, motivo, periodos = [], cargaPrevistaMin, tipo = '
     tipo,
     periodos: normalizados,
     cargaPrevistaMin: carga,
+    // Carga normal do dia mesmo quando ele é feriado/folga (usada em regras
+    // de desconto de DSR em feriados).
+    cargaNormalMin: cargaNormalMin !== undefined ? Math.max(0, cargaNormalMin) : carga,
     intervaloPrevistoMin: intervaloEntrePeriodos(normalizados),
     noturno,
     compensado: !!compensado,
@@ -238,7 +241,17 @@ export function resolverJornadaDoDia({
     return resultado({ trabalha: false, motivo: 'folga', tipo: horario.tipo, noturno });
   }
   if (feriado && !trabalhaFeriado) {
-    return resultado({ trabalha: false, motivo: 'feriado', tipo: horario.tipo, noturno });
+    const periodosDia = normalizarPeriodos(dia.periodos || []);
+    const cargaNormal = cargaDoDia(dia, periodosDia);
+    return resultado({
+      trabalha: false,
+      motivo: 'feriado',
+      tipo: horario.tipo,
+      noturno,
+      cargaPrevistaMin: 0,
+      cargaNormalMin: cargaNormal,
+      fechamento: dia.fechamento || horario.fechamento || '',
+    });
   }
 
   // Compensação semanal: vale a carga diária informada, sem períodos fixos.

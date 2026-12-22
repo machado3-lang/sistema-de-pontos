@@ -600,6 +600,91 @@ check('DSR perde por falta de dia inteiro',
   dsrPerdeDiaInteiro.totais.totalDSRDescanso === 0 && dsrPerdeDiaInteiro.totais.totalDSRDebito === 420,
   { desc: dsrPerdeDiaInteiro.totais.totalDSRDescanso, deb: dsrPerdeDiaInteiro.totais.totalDSRDebito });
 
+const linhasPerdaDsr = dsrPerdeDiaInteiro.linhas.filter((l) => l.dsrPerdido);
+check('DSR perda consolidada em um unico dia 07:00',
+  linhasPerdaDsr.length === 1 && linhasPerdaDsr[0].dsrDebitoMin === 420
+  && dsrPerdeDiaInteiro.linhas.filter((l) => l.dsrDescansoMin > 0).length === 0,
+  { perdidos: linhasPerdaDsr.map((l) => ({ data: l.data, deb: l.dsrDebitoMin })), desc: dsrPerdeDiaInteiro.totais.totalDSRDescanso });
+
+const semanaDsrFeriado = ['2026-10-26', '2026-10-27', '2026-10-28', '2026-10-29', '2026-10-30'];
+const gerarMarcacoesSemana = ({ faltaInteira = null, feriado = null } = {}) => semanaDsrFeriado
+  .filter((data) => data !== faltaInteira && data !== feriado)
+  .flatMap((data) => [
+    { data, hora: '08:00' }, { data, hora: '12:00' }, { data, hora: '13:00' }, { data, hora: '17:00' },
+  ]);
+const paramsDsrFeriadoBase = {
+  ...paramsDsrSemanal,
+  dsr: { ...paramsDsrSemanal.dsr, desconto_feriados: 'nunca' },
+};
+const dsrFeriadoNunca = E.calcularPeriodo({
+  funcionario: {}, doc: '12345678901', horario, params: paramsDsrFeriadoBase,
+  dataInicio: '2026-10-26', dataFim: '2026-11-01',
+  feriados: ['2026-10-28'],
+  marcacoes: gerarMarcacoesSemana({ faltaInteira: '2026-10-27', feriado: '2026-10-28' }),
+});
+const linhaFeriadoNunca = dsrFeriadoNunca.linhas.find((l) => l.data === '2026-10-28');
+check('DSR desconto em feriado nunca',
+  dsrFeriadoNunca.totais.totalDSRDebito === 420 && linhaFeriadoNunca.cargaNormalDiaMin === 480
+  && linhaFeriadoNunca.dsrDebitoMin === 0 && dsrFeriadoNunca.dsr.dsrDebitoFeriadoMin === 0,
+  { deb: dsrFeriadoNunca.totais.totalDSRDebito, carga: linhaFeriadoNunca.cargaNormalDiaMin, ferDeb: linhaFeriadoNunca.dsrDebitoMin });
+
+const dsrFeriadoDescanso = E.calcularPeriodo({
+  funcionario: {}, doc: '12345678901', horario,
+  params: { ...paramsDsrFeriadoBase, dsr: { ...paramsDsrFeriadoBase.dsr, desconto_feriados: 'somente_descanso' } },
+  dataInicio: '2026-10-26', dataFim: '2026-11-01',
+  feriados: ['2026-10-28'],
+  marcacoes: gerarMarcacoesSemana({ faltaInteira: '2026-10-27', feriado: '2026-10-28' }),
+});
+const linhaFeriadoDescanso = dsrFeriadoDescanso.linhas.find((l) => l.data === '2026-10-28');
+check('DSR desconto em feriado somente descanso',
+  dsrFeriadoDescanso.totais.totalDSRDebito === 840 && linhaFeriadoDescanso.dsrDebitoMin === 420
+  && dsrFeriadoDescanso.dsr.dsrDebitoFeriadoMin === 420,
+  { deb: dsrFeriadoDescanso.totais.totalDSRDebito, ferDeb: linhaFeriadoDescanso.dsrDebitoMin });
+
+const dsrFeriadoNormais = E.calcularPeriodo({
+  funcionario: {}, doc: '12345678901', horario,
+  params: { ...paramsDsrFeriadoBase, dsr: { ...paramsDsrFeriadoBase.dsr, desconto_feriados: 'horas_normais' } },
+  dataInicio: '2026-10-26', dataFim: '2026-11-01',
+  feriados: ['2026-10-28'],
+  marcacoes: gerarMarcacoesSemana({ faltaInteira: '2026-10-27', feriado: '2026-10-28' }),
+});
+const linhaFeriadoNormais = dsrFeriadoNormais.linhas.find((l) => l.data === '2026-10-28');
+check('DSR desconto em feriado horas normais',
+  dsrFeriadoNormais.totais.totalDSRDebito === 900 && linhaFeriadoNormais.dsrDebitoMin === 480
+  && dsrFeriadoNormais.dsr.dsrDebitoFeriadoMin === 480,
+  { deb: dsrFeriadoNormais.totais.totalDSRDebito, ferDeb: linhaFeriadoNormais.dsrDebitoMin });
+
+const dsrFeriadoNoDsr = E.calcularPeriodo({
+  funcionario: {}, doc: '12345678901', horario,
+  params: { ...paramsDsrFeriadoBase, dsr: { ...paramsDsrFeriadoBase.dsr, desconto_feriados: 'horas_normais' } },
+  dataInicio: '2026-10-26', dataFim: '2026-11-01',
+  feriados: ['2026-10-31'],
+  marcacoes: gerarMarcacoesSemana({ faltaInteira: '2026-10-27' }),
+});
+check('DSR feriado que coincide com dia de DSR nao desconta duas vezes',
+  dsrFeriadoNoDsr.totais.totalDSRDebito === 420 && dsrFeriadoNoDsr.dsr.dsrDebitoFeriadoMin === 0,
+  { deb: dsrFeriadoNoDsr.totais.totalDSRDebito, ferDeb: dsrFeriadoNoDsr.dsr.dsrDebitoFeriadoMin });
+
+const dsrProporcionalUmDia = E.calcularPeriodo({
+  funcionario: {}, doc: '12345678901', horario,
+  params: { dsr: { dias_semana: ['dom', 'sab'], horas_total: '07:00', descontar_faltas: true, maximo_faltas_horas: 4, modo_desconto: 'proporcional' } },
+  dataInicio: '2026-10-26', dataFim: '2026-11-01',
+  marcacoes: semanaDsrFeriado.flatMap((data) => [
+    { data, hora: '08:00' }, { data, hora: '12:00' }, { data, hora: '13:00' },
+    { data, hora: data === '2026-10-27' ? '15:00' : '17:00' },
+  ]),
+});
+const linhasProporcional = dsrProporcionalUmDia.linhas.filter((l) => l.dsrPerdido);
+check('DSR proporcional consolidado em um dia',
+  linhasProporcional.length === 1 && linhasProporcional[0].dsrDebitoMin === 210
+  && dsrProporcionalUmDia.totais.totalDSRDebito === 210 && dsrProporcionalUmDia.totais.totalDSRDescanso === 210,
+  { perdidos: linhasProporcional.map((l) => ({ data: l.data, deb: l.dsrDebitoMin })), deb: dsrProporcionalUmDia.totais.totalDSRDebito, desc: dsrProporcionalUmDia.totais.totalDSRDescanso });
+
+const paramsPadraoDsr = E.normalizarParams({});
+check('DSR desconto feriado padrao nunca', paramsPadraoDsr.dsr.desconto_feriados === 'nunca', paramsPadraoDsr.dsr.desconto_feriados);
+check('AEJ email padrao desenvolvimento@multicomms.com.br',
+  paramsPadraoDsr.geral.email_aej === 'desenvolvimento@multicomms.com.br', paramsPadraoDsr.geral.email_aej);
+
 const periodoBanco = E.calcularPeriodo({
   funcionario: {}, doc: '12345678901', horario,
   params: { banco_horas: { ativo: true, limite_positivo: 40, limite_negativo: 10 } },

@@ -31,11 +31,14 @@ export const FIXED_HOLIDAYS = [
 
 export const DEFAULT_PARAMS = {
   geral: {
-    // Até quantas horas após a saída uma batida ainda pertence ao dia anterior.
+    // Fallback de fechamento da madrugada quando o dia do horário não tem
+    // o campo `fechamento` preenchido (em horas, ex.: 5 = 05:00).
     fechamento_horas: 5,
     // Arredondamento das batidas em minutos (0 = desligado).
     arredondamento_minutos: 0,
-    // Se true, dias sem batida não geram falta (ponto por exceção).
+    // E-mail informado no registro tipo 08 do AEJ.
+    email_aej: 'desenvolvimento@multicomms.com.br',
+    // Reservado: ponto por exceção ainda não implementado.
     ponto_por_excecao: false,
     // Considera trabalho em feriado como dia útil para fins de extra.
     trabalha_feriado: false,
@@ -100,7 +103,6 @@ export const DEFAULT_PARAMS = {
     metodo: 'clt_completo', // 'nenhuma' | 'simples' | 'clt_completo'
     tolerancia_entrada_minutos: 10,
     tolerancia_saida_minutos: 10,
-    tolerancia_intervalo_minutos: 0,
     limite_por_batida_minutos: 5,
     limite_diario_minutos: 10,
     // Janela para casar batida prevista com batida real (cobre horas extras longas).
@@ -121,7 +123,8 @@ export const DEFAULT_PARAMS = {
     // Dois dias de repouso semanal (EC 141/2026). Ordem: 1º e 2º dia.
     dias_semana: ['dom', 'sab'],
     // Horas totais de DSR na semana (ex.: 42h / 6 = "07:00").
-    // O total é dividido automaticamente entre os dias configurados.
+    // Na semana normal o total é dividido entre os dias configurados; ao
+    // perder o DSR, o débito é consolidado em um único dia com o total.
     horas_total: '',
     // Percentual sobre o reflexo legal de 1/6 das horas extras (Portaria 2.041/2026, art. 11, § 7º).
     percentual_sobre_he: 100,
@@ -136,6 +139,9 @@ export const DEFAULT_PARAMS = {
     descontar_somente_dia_inteiro: false,
     // 'integral' = perde o DSR ao atingir o limite; 'proporcional' = desconta proporcional.
     modo_desconto: 'integral',
+    // Desconto de DSR em feriados quando o DSR é perdido na semana:
+    // 'nunca' | 'somente_descanso' (valor do DSR) | 'horas_normais' (carga do dia).
+    desconto_feriados: 'nunca',
   },
 };
 

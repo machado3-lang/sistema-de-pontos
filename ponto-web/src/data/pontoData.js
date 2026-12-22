@@ -26,6 +26,13 @@ export const CACHE_KEY = {
   diasDescartados: 'ponto_dias_descartados',
   marcacoesDescartadas: 'ponto_marcacoes_descartadas',
   histHorarios: 'ponto_hist_horarios',
+  configuracoes: 'ponto_configuracoes',
+};
+
+export const CONFIGURACOES_PADRAO = {
+  email_aej: 'desenvolvimento@multicomms.com.br',
+  arredondamento_minutos: 0,
+  fechamento_horas: 5,
 };
 
 export function lerCache(nome, padrao) {
@@ -587,4 +594,30 @@ export function descartarMarcacao(funcionarioId, data, hora, motivo) {
 
 export function restaurarMarcacao(funcionarioId, data, hora) {
   return api.marcacoesDescartadas.removeByKey(funcionarioId, data, hora);
+}
+
+// ── Configurações globais ───────────────────────────────────────────────────
+
+/** Configurações disponíveis no cache local (síncrono, para o motor). */
+export function configuracoesDoCache() {
+  return { ...CONFIGURACOES_PADRAO, ...(lerCache('configuracoes', {}) || {}) };
+}
+
+export async function carregarConfiguracoes() {
+  try {
+    const remoto = await api.configuracoes.get();
+    const config = { ...CONFIGURACOES_PADRAO, ...(remoto || {}) };
+    gravarCache('configuracoes', config);
+    return config;
+  } catch {
+    // Sem conexão (ou backend antigo): usa o cache local.
+    return configuracoesDoCache();
+  }
+}
+
+export async function salvarConfiguracoes(config) {
+  const remoto = await api.configuracoes.save(config);
+  const salvo = { ...CONFIGURACOES_PADRAO, ...(remoto || config || {}) };
+  gravarCache('configuracoes', salvo);
+  return salvo;
 }

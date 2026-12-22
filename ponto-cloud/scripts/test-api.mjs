@@ -69,6 +69,37 @@ try {
   if (!me.usuario?.id) throw new Error('me sem usuário');
   ok('auth/me');
 
+  const configAnterior = await req('GET', '/api/configuracoes', { token });
+  if (!configAnterior || configAnterior.email_aej === undefined) {
+    throw new Error('configurações sem email_aej padrão');
+  }
+  ok('ler configurações');
+  const configSalva = await req('PUT', '/api/configuracoes', {
+    token,
+    body: {
+      email_aej: `aej-${sufixo}@teste.local`,
+      arredondamento_minutos: 5,
+      fechamento_horas: 6,
+    },
+  });
+  if (
+    configSalva.email_aej !== `aej-${sufixo}@teste.local`
+    || configSalva.arredondamento_minutos !== 5
+    || configSalva.fechamento_horas !== 6
+  ) {
+    throw new Error('configurações não foram salvas corretamente');
+  }
+  ok('salvar configurações');
+  await req('PUT', '/api/configuracoes', {
+    token,
+    body: {
+      email_aej: configAnterior.email_aej,
+      arredondamento_minutos: configAnterior.arredondamento_minutos,
+      fechamento_horas: configAnterior.fechamento_horas,
+    },
+  });
+  ok('restaurar configurações');
+
   const emailConsulta = `consulta-${sufixo}@teste.local`;
   const usuarioConsulta = await req('POST', '/api/usuarios', {
     token,

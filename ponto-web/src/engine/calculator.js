@@ -407,6 +407,7 @@ export function calcularDia({
     correcao_aplicada: !!(correcao?.justificativa || correcao?.batidas_manuais?.length),
 
     previstoMin,
+    cargaNormalDiaMin: jornada.cargaNormalMin ?? previstoMin,
     carga_esperada: previstoMin,
     trabalhadoMin: tol.trabalhadoMin,
     trabalhadoBrutoMin: tol.trabalhadoBruto,

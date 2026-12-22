@@ -1363,3 +1363,47 @@ Conforme EC 141/2026 e Portaria MTE 2.041/2026 (art. 4º e art. 11, §§ 1º, 4�
     `noturno.hora_reduzida_ativa` nos parâmetros).
 - Nomes **Escala Flexível** e **Eventual** mantidos.
 - Testes: 141 checks OK e build OK.
+
+---
+
+## 42. Etapa A — DSR 7h em um dia, feriados, AEJ e campos técnicos (22/12/2026)
+
+- **DSR — perda consolidada**:
+  - ao perder o DSR, o débito é consolidado em **um único dia** com o total
+    semanal configurado (ex.: `07:00` = 420 min), em vez de dois débitos de
+    `03:30`;
+  - na semana normal o total continua dividido entre os dois dias;
+  - no modo proporcional o valor consolidado é multiplicado pelo fator;
+  - `dsrPerdido` marca apenas o dia consolidado.
+- **Desconto DSR em feriados (`dsr.desconto_feriados`)**:
+  - `nunca` (padrão): feriado não é descontado;
+  - `somente_descanso`: desconta no feriado o valor do DSR (horas de descanso);
+  - `horas_normais`: desconta no feriado a carga normal do dia
+    (`cargaNormalDiaMin`, calculada mesmo quando o dia é feriado);
+  - feriado que coincide com dia de DSR não é descontado duas vezes;
+  - `dsrDebitoFeriadoMin` (retorno de `calcularDSR`) e `dsrDebitoFeriadoMin`
+    nos detalhes do grupo expõem o valor; o dia do feriado recebe `dsrDebitoMin`.
+- **AEJ**:
+  - `email_aej` (padrão `desenvolvimento@multicomms.com.br`) usado no registro
+    tipo 08; configurável na aba global **Configurações**.
+- **Campos técnicos globais na aba Configurações** (não mais em Parâmetros):
+  - nova tela `ConfiguracoesTab.jsx` com E-mail do AEJ, arredondamento das
+    batidas (`arredondamento_minutos`) e fechamento padrão da madrugada
+    (`fechamento_horas`, fallback quando o dia do horário não tem `Fech.`);
+  - persistência global por empresa: tabela `configuracoes` (migration
+    `015_configuracoes.sql`) + rota `GET/PUT /api/configuracoes` + cache local
+    `ponto_configuracoes`;
+  - o frontend mescla essas configurações em `params.geral` ao montar o mapa de
+    parâmetros usado pelo motor (`aplicarConfiguracoesGlobais`);
+  - seção **Tolerância Art. 58 CLT** (em Parâmetros) ganhou
+    `limite_por_batida_minutos`, `limite_diario_minutos` e `janela_minutos`;
+  - removido `clt_art58.tolerancia_intervalo_minutos` (sem uso; a tolerância do
+    intervalo é `intervalo.tolerancia_minutos`);
+  - `Fechamento de Período` continua sendo o bloqueio/reabertura de mês na
+    Apuração, separado de `fechamento_horas`.
+- **Noturno**: mantido — Turno Noturno sempre aplica adicional.
+- **Escala Mensal**: mantida apenas como legado no motor; Escala Flexível cobre.
+- **Horas extras**: cálculo diário mantido; acúmulo mensal fica para etapa futura.
+- **Apuração/Espelho**: dias de DSR (descanso ou débito) passam a aparecer nas
+  linhas para exibir `DSR Cons./DSR Deb.` e o desconto em feriado.
+- Testes: 149 checks OK e build OK.

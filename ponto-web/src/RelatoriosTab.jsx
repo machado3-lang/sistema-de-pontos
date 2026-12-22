@@ -7,6 +7,8 @@ import AuditoriaSection from './components/AuditoriaSection';
 import {
   carregarHorarios,
   carregarParametros,
+  carregarConfiguracoes,
+  configuracoesDoCache,
   carregarDepartamentos,
   carregarCargos,
   carregarMarcacoes,
@@ -99,7 +101,8 @@ function gerarLinhasFunc(doc, func, marcacoes, horarios, dataInicio, dataFim, co
   });
 
   const linhas = resultado.linhas
-    .filter(l => l.previstoMin > 0 || l.batidas.length > 0 || l.descartado)
+    .filter(l => l.previstoMin > 0 || l.batidas.length > 0 || l.descartado
+      || (l.dsrDescansoMin || 0) > 0 || (l.dsrDebitoMin || 0) > 0 || (l.dsrMin || 0) > 0)
     .map(l => ({
       dateStr: l.data,
       diaSemana: l.diaSemana,
@@ -282,7 +285,9 @@ export default function RelatoriosTab({ usuario }) {
 
   useEffect(() => {
     carregarHorarios().then((lista) => { if (Array.isArray(lista)) setHorarios(lista); }).catch(() => {});
-    carregarParametros().then(() => setParametrosMap(carregarParametrosMap())).catch(() => {});
+    Promise.all([carregarParametros(), carregarConfiguracoes()])
+      .then(() => setParametrosMap(carregarParametrosMap()))
+      .catch(() => {});
     carregarDepartamentos().then((lista) => { if (Array.isArray(lista)) setDepartamentos(lista); }).catch(() => {});
     carregarCargos().then((lista) => { if (Array.isArray(lista)) setCargos(lista); }).catch(() => {});
     carregarFeriados().then((lista) => { if (Array.isArray(lista)) setFeriados(lista); }).catch(() => {});
@@ -790,6 +795,11 @@ export default function RelatoriosTab({ usuario }) {
         }
       }
     }
+    const emailGlobal = String(configuracoesDoCache().email_aej || '').trim();
+    const emailParam = Object.values(parametrosMap || {})
+      .map((cfg) => cfg?.geral?.email_aej)
+      .find((email) => typeof email === 'string' && email.trim());
+    const emailAej = emailGlobal || emailParam?.trim() || 'desenvolvimento@multicomms.com.br';
     lines.push(p([
       '08',
       'Multicom Ponto',
@@ -797,7 +807,7 @@ export default function RelatoriosTab({ usuario }) {
       '1',
       idtEmp,
       (company.razao_social || company.nome || 'EMPRESA').substring(0, 150),
-      'contato@multiponto.com'
+      emailAej
     ]));
     counts['08']++;
     lines.push(p([

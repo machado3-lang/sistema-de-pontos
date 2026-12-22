@@ -8,6 +8,7 @@ import {
   carregarApuracaoExtras,
   carregarHorarios,
   carregarParametros,
+  carregarConfiguracoes,
   carregarMarcacoes,
   carregarFeriados,
   feriadosParaFuncionario,
@@ -116,7 +117,7 @@ export default function ApuracaoTab({ usuario }) {
       .catch(() => {
         // Sem conexão: mantém o cache local.
       });
-    carregarParametros()
+    Promise.all([carregarParametros(), carregarConfiguracoes()])
       .then(() => setParametrosMap(carregarParametrosMap()))
       .catch(() => {
         // Sem conexão: mantém o cache local.
@@ -203,7 +204,8 @@ export default function ApuracaoTab({ usuario }) {
       for (const l of resultado.linhas) {
         const temBatidas = l.batidas.length > 0;
         const temPrevisao = l.previstoMin > 0;
-        if (!temBatidas && !temPrevisao && !l.descartado) continue;
+        const temDsr = (l.dsrDescansoMin || 0) > 0 || (l.dsrDebitoMin || 0) > 0 || (l.dsrMin || 0) > 0;
+        if (!temBatidas && !temPrevisao && !l.descartado && !temDsr) continue;
         grouped[doc][l.data] = {
           batidas: l.batidas,
           batidas_originais: l.batidas_originais,

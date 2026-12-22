@@ -104,6 +104,11 @@ export const api = {
   equipamentos: crud('equipamentos'),
   feriados: crud('feriados'),
 
+  configuracoes: {
+    get: () => request('/api/configuracoes'),
+    save: (data) => request('/api/configuracoes', { method: 'PUT', body: data }),
+  },
+
   usuarios: {
     list: () => request('/api/usuarios'),
     create: (data) => request('/api/usuarios', { method: 'POST', body: data }),

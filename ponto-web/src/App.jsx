@@ -17,6 +17,7 @@ import ApuracaoTab from './ApuracaoTab';
 import RelatoriosTab from './RelatoriosTab';
 import LoginScreen from './LoginScreen';
 import MobileMarcacao from './MobileMarcacao';
+import ConfiguracoesTab from './ConfiguracoesTab';
 import { api, getToken, clearToken } from './api';
 import { ToastProvider } from './components/Toast';
 
@@ -427,6 +428,10 @@ function DashboardLayout({ onLogout, usuario }) {
 
         {activeTab === 'relatorios' && (
           <RelatoriosTab usuario={usuario} />
+        )}
+
+        {activeTab === 'configuracoes' && (
+          <ConfiguracoesTab usuario={usuario} />
         )}
       </main>
     </div>

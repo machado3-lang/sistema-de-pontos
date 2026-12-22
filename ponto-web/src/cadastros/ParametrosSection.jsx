@@ -25,9 +25,9 @@ function getPadrao() {
     },
     banco_horas: { ativo: false, limite_positivo: 40, limite_negativo: 10, controle_saldo: 'diario', multiplicador: 1, incluir_extras: true, creditos_dias: { dias_uteis: true, sabados: true, domingos: true, feriados: true, trabalho_em_folga: true }, extras_para_banco: 'todas', credito_modo: 'integral', credito_apos_min: 0, credito_percentual: 100, incluir_faltas: true, incluir_atrasos: true },
     faltas_atrasos: { nao_descontar_faltas_de_normais: false },
-    clt_art58: { metodo: 'clt_completo', tolerancia_entrada_minutos: 10, tolerancia_saida_minutos: 10, tolerancia_intervalo_minutos: 0 },
+    clt_art58: { metodo: 'clt_completo', tolerancia_entrada_minutos: 10, tolerancia_saida_minutos: 10, limite_por_batida_minutos: 5, limite_diario_minutos: 10, janela_minutos: 240 },
     intervalo: { tolerancia_minutos: 5, interjornada_minima: '11:00', interjornada_extra_ativa: false, interjornada_dsr_ativa: false, interjornada_dsr_minima: '35:00', interjornada_dsr_extra_ativa: false },
-    dsr: { dias_semana: ['dom', 'sab'], horas_total: '', percentual_sobre_he: 100, inclui_feriados: true, modulo_calc_dsr: 'media_he', primeiro_dia_semana: 'seg', descontar_faltas: true, maximo_faltas_horas: null, descontar_somente_dia_inteiro: false, modo_desconto: 'integral' },
+    dsr: { dias_semana: ['dom', 'sab'], horas_total: '', percentual_sobre_he: 100, inclui_feriados: true, modulo_calc_dsr: 'media_he', primeiro_dia_semana: 'seg', descontar_faltas: true, maximo_faltas_horas: null, descontar_somente_dia_inteiro: false, modo_desconto: 'integral', desconto_feriados: 'nunca' },
   };
 }
 

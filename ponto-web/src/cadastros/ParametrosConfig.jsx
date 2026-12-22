@@ -36,6 +36,12 @@ function mergeConfig(base, extra) {
   if (out.dsr && !['media_he', 'mensal'].includes(out.dsr.modulo_calc_dsr)) {
     out.dsr.modulo_calc_dsr = 'media_he';
   }
+  // Campos técnicos agora ficam em Configurações (globais), não nos parâmetros.
+  if (out.geral) {
+    delete out.geral.email_aej;
+    delete out.geral.arredondamento_minutos;
+    delete out.geral.fechamento_horas;
+  }
   // Migra parâmetros antigos: domingos_feriados → domingos + feriados.
   if (out.horas_extras?.domingos_feriados) {
     const legado = out.horas_extras.domingos_feriados;
@@ -99,7 +105,9 @@ const CONFIG_PADRAO = {
     metodo: 'clt_completo',
     tolerancia_entrada_minutos: 10,
     tolerancia_saida_minutos: 10,
-    tolerancia_intervalo_minutos: 0,
+    limite_por_batida_minutos: 5,
+    limite_diario_minutos: 10,
+    janela_minutos: 240,
   },
   intervalo: {
     tolerancia_minutos: 5,
@@ -120,6 +128,7 @@ const CONFIG_PADRAO = {
     maximo_faltas_horas: null,
     descontar_somente_dia_inteiro: false,
     modo_desconto: 'integral',
+    desconto_feriados: 'nunca',
   },
 };
 
@@ -231,11 +240,14 @@ const SECOES = [
       { chave: 'metodo', label: 'Método de Cálculo', tipo: 'select', opcoes: [['simples', 'Simples (tolerância fixa)'], ['clt_completo', 'Completo (Art. 58 + Súmula 366/TST)']] },
       { chave: 'tolerancia_entrada_minutos', label: 'Tol. Entrada (só método Simples)', tipo: 'number', min: 0, max: 30, sufixo: 'min' },
       { chave: 'tolerancia_saida_minutos', label: 'Tol. Saída (só método Simples)', tipo: 'number', min: 0, max: 30, sufixo: 'min' },
+      { chave: 'limite_por_batida_minutos', label: 'Limite por batida (método Completo)', tipo: 'number', min: 0, max: 30, sufixo: 'min' },
+      { chave: 'limite_diario_minutos', label: 'Limite diário (método Completo)', tipo: 'number', min: 0, max: 60, sufixo: 'min' },
+      { chave: 'janela_minutos', label: 'Janela de casamento da batida', tipo: 'number', min: 0, max: 720, sufixo: 'min' },
     ],
   },
   {
     chave: 'dsr', titulo: 'DSR — Descanso Semanal Remunerado',
-    descricao: 'Dias e horas de descanso (EC 141/2026 e Portaria MTE 2.041/2026). O total semanal é dividido automaticamente entre os dias de DSR. O reflexo das horas extras corresponde a 1/6 do total semanal.',
+    descricao: 'Dias e horas de descanso (EC 141/2026 e Portaria MTE 2.041/2026). O total semanal é dividido entre os dias de DSR; ao perder o DSR, o desconto é consolidado em um único dia com o valor total (ex.: 07:00). O reflexo das horas extras corresponde a 1/6 do total semanal.',
     icone: <Percent size={18} />,
     campos: [
       { chave: 'dias_semana', label: 'Dias de DSR na semana', tipo: 'dias_semana' },
@@ -248,6 +260,7 @@ const SECOES = [
       { chave: 'maximo_faltas_horas', label: 'Descontar ao faltar (horas/semana)', tipo: 'number', min: 0, max: 60, sufixo: 'h', depende: 'descontar_faltas' },
       { chave: 'descontar_somente_dia_inteiro', label: 'Descontar somente quando faltar o dia todo', tipo: 'toggle', depende: 'descontar_faltas' },
       { chave: 'modo_desconto', label: 'Modo de desconto do DSR', tipo: 'select', opcoes: [['integral', 'Integral ao atingir o limite'], ['proporcional', 'Proporcional às horas de falta']], depende: 'descontar_faltas' },
+      { chave: 'desconto_feriados', label: 'Desconto DSR em feriados', tipo: 'select', opcoes: [['nunca', 'Nunca descontar feriado'], ['somente_descanso', 'Descontar apenas horas de descanso (valor do DSR)'], ['horas_normais', 'Descontar horas normais do feriado (carga do dia)']], depende: 'descontar_faltas', ajuda: 'Aplicado quando o DSR é perdido em uma semana com feriado: além do DSR semanal, desconta no feriado o valor do DSR ou a carga normal do dia. Feriado que coincide com dia de DSR não é descontado duas vezes.' },
     ],
   },
 ];
@@ -440,6 +453,7 @@ function Campo({ secao, campo, config, onChange, onChangeDiasDsr }) {
             <option key={val} value={val}>{label}</option>
           ))}
         </select>
+        {campo.ajuda && <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)', lineHeight: 1.4 }}>{campo.ajuda}</span>}
       </label>
     );
   }
@@ -456,10 +470,11 @@ function Campo({ secao, campo, config, onChange, onChangeDiasDsr }) {
           min={campo.min}
           max={campo.max}
           onChange={e => onChange(secao, campo.chave, null, campo.tipo === 'number' || campo.tipo === 'percent' ? Number(e.target.value) : e.target.value)}
-          style={{ ...inputStyle, width: '100%', textAlign: campo.tipo === 'time' ? 'left' : 'center' }}
+          style={{ ...inputStyle, width: '100%', textAlign: campo.tipo === 'time' ? 'left' : (campo.tipo === 'text' ? 'left' : 'center') }}
         />
         {campo.sufixo && <span style={{ color: 'var(--text-muted)', fontSize: '0.75rem', minWidth: '28px' }}>{campo.sufixo}</span>}
       </div>
+      {campo.ajuda && <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)', lineHeight: 1.4 }}>{campo.ajuda}</span>}
     </label>
   );
 }
@@ -531,7 +546,8 @@ export default function ParametrosConfig({ initialConfig, nome, onSave, onVoltar
         </div>
         {SECOES.map(s => {
           if (s.chave !== abaAtiva) return null;
-          const secaoData = config[s.chave] || {};
+          const secaoKey = s.secao || s.chave;
+          const secaoData = config[secaoKey] || {};
           const camposVisiveis = s.campos.filter(c => {
             if (!c.depende) return true;
             if (c.sub) return secaoData[c.depende];
@@ -553,10 +569,10 @@ export default function ParametrosConfig({ initialConfig, nome, onSave, onVoltar
                       border: '1px solid var(--glass-border)',
                       borderRadius: '10px',
                       padding: '0.85rem',
-                      gridColumn: ['dias_semana', 'horas_dsr'].includes(c.tipo) || (c.tipo === 'toggle' && c.ajuda) ? '1 / -1' : undefined,
+                      gridColumn: ['dias_semana', 'horas_dsr'].includes(c.tipo) || (c.tipo === 'toggle' && c.ajuda) || c.ajuda ? '1 / -1' : undefined,
                     }}
                   >
-                    <Campo key={c.chave} secao={s.chave} campo={c} config={config} onChange={handleChange} onChangeDiasDsr={handleDiasDsr} />
+                    <Campo key={c.chave} secao={secaoKey} campo={c} config={config} onChange={handleChange} onChangeDiasDsr={handleDiasDsr} />
                   </div>
                 ))}
               </div>

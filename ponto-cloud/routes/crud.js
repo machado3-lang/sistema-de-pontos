@@ -1401,6 +1401,87 @@ function justificativasRouter() {
   return router;
 }
 
+// ── Configurações globais da conta ──────────────────────────────────────────
+
+function configuracoesRouter() {
+  const router = Router();
+  const PADRAO = {
+    email_aej: 'desenvolvimento@multicomms.com.br',
+    arredondamento_minutos: 0,
+    fechamento_horas: 5,
+  };
+
+  const normalizar = (body) => {
+    const b = body || {};
+    const config = {};
+    if (b.email_aej !== undefined) {
+      const email = String(b.email_aej || '').trim().slice(0, 200);
+      config.email_aej = email || PADRAO.email_aej;
+    }
+    if (b.arredondamento_minutos !== undefined) {
+      const n = Number(b.arredondamento_minutos);
+      if (!Number.isFinite(n) || n < 0 || n > 60) {
+        const err = new Error('Arredondamento deve estar entre 0 e 60 minutos');
+        err.status = 400;
+        throw err;
+      }
+      config.arredondamento_minutos = Math.round(n);
+    }
+    if (b.fechamento_horas !== undefined) {
+      const n = Number(b.fechamento_horas);
+      if (!Number.isFinite(n) || n < 0 || n > 12) {
+        const err = new Error('Fechamento padrão deve estar entre 0 e 12 horas');
+        err.status = 400;
+        throw err;
+      }
+      config.fechamento_horas = n;
+    }
+    return config;
+  };
+
+  router.get('/', async (req, res) => {
+    try {
+      const empresa = empresaId(req, res);
+      if (!empresa) return;
+      const { rows } = await query(
+        'SELECT config FROM configuracoes WHERE empresa_id = $1 LIMIT 1',
+        [empresa]
+      );
+      res.json({ ...PADRAO, ...(rows[0]?.config || {}) });
+    } catch (e) {
+      tratarErro(res, e, 'configuracoes.get');
+    }
+  });
+
+  router.put('/', async (req, res) => {
+    try {
+      const empresa = empresaId(req, res);
+      if (!empresa) return;
+      const config = normalizar(req.body);
+      const { rows } = await query(
+        `INSERT INTO configuracoes (empresa_id, config)
+         VALUES ($1, $2::jsonb)
+         ON CONFLICT (empresa_id)
+         DO UPDATE SET config = configuracoes.config || EXCLUDED.config
+         RETURNING config`,
+        [empresa, JSON.stringify(config)]
+      );
+      const salvo = { ...PADRAO, ...(rows[0]?.config || {}) };
+      registrar(req, {
+        acao: 'atualizar',
+        entidade: 'configuracoes',
+        entidadeId: empresa,
+        detalhes: salvo,
+      });
+      res.json(salvo);
+    } catch (e) {
+      tratarErro(res, e, 'configuracoes.update');
+    }
+  });
+
+  return router;
+}
+
 // ── Jornada por exceção (horário eventual do dia) ───────────────────────────
 
 function jornadaExcecoesRouter() {
@@ -1588,6 +1669,7 @@ export function createCadastrosRouter() {
     columns: ['nome', 'config', 'ativo'],
     orderBy: 'nome ASC',
   }));
+  router.use('/configuracoes', configuracoesRouter());
   router.use('/feriados', feriadosRouter());
   router.use('/justificativa-tipos', simpleCrud({
     table: 'justificativa_tipos',

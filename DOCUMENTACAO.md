@@ -54,6 +54,8 @@ Pontos/
     │   │   ├── afd.js         # Parser/validador AFD 1510/671
     │   │   └── index.js       # Exportações
     │   ├── ApuracaoTab.jsx    # Aba de apuração de ponto
+    │   ├── RelatoriosTab.jsx  # Espelho, AFD, AEJ e exportações
+    │   ├── ConfiguracoesTab.jsx # Configurações globais (e-mail AEJ, arredondamento, fechamento)
     │   ├── CadastrosTab.jsx   # Aba de cadastro (orquestrador)
     │   ├── cadastros/
     │   │   ├── CadastrosUtils.js      # Utilitários (formatadores, validadores CPF/CNPJ)
@@ -644,7 +646,7 @@ A partir desta versão existe **uma única implementação de cálculo** em `pon
 ### Regras suportadas hoje
 
 - Tipos de dia: útil, sábado, domingo, feriado e trabalho em folga (100%).
-- Jornadas: fixa, cíclica, mensal, noturna, eventual e override por dia.
+- Jornadas: fixa, cíclica (Escala Flexível), noturna, eventual e override por dia; Escala Mensal permanece apenas como legado no motor (sem UI).
 - Batidas: original, manual, pré-assinalada e desconsiderada; turnos que cruzam a meia-noite com campo de fechamento.
 - Tolerâncias: nenhuma, simples (entrada/saída) e CLT Art. 58.
 - HE: faixas por tipo de dia, HE normal/noturna e modo avançado por lista de faixas.
@@ -655,8 +657,11 @@ A partir desta versão existe **uma única implementação de cálculo** em `pon
   aplicações combináveis.
 - DSR (EC 141/2026 e Portaria MTE 2.041/2026): dois dias configuráveis em
   `dsr.dias_semana`, horas totais em `dsr.horas_total` divididas entre os dias
-  (ex.: 07:00 → 03:30 + 03:30), reflexo de HE em 1/6 do total semanal,
-  feriados e desconto por faltas; justificativa com `protege_dsr` não desconta o DSR.
+  na semana normal (ex.: 07:00 → 03:30 + 03:30), reflexo de HE em 1/6 do total
+  semanal, feriados e desconto por faltas; ao perder o DSR, o débito é
+  consolidado em um único dia com o total semanal (07:00); justificativa com
+  `protege_dsr` não desconta o DSR. `dsr.desconto_feriados` define o desconto
+  em feriados da semana (`nunca`, `somente_descanso` ou `horas_normais`).
 - Banco de horas: piso/teto, multiplicador, primeira/última faixa, controle
   diário/mensal e relocação por justificativa.
 - Inconsistências: limites configuráveis, prioridade e cor.
@@ -709,7 +714,7 @@ Cobrem: dia normal, HE com faixas, tolerância CLT e simples, falta de dia
 inteiro, feriado, trabalho em folga, noturno, escala cíclica, DSR, banco
 (piso/teto), justificativas (6 tipos), proteção de DSR, inconsistências
 configuráveis e AFD 1510/671 (tipo 3, tipo 7, cabeçalho, empregado e trailer).
-São 141 checks.
+São 149 checks.
 
 ---
 
