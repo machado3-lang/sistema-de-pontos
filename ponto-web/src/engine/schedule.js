@@ -98,7 +98,9 @@ export function resolverJornadaDoDia({
 }) {
   const noturno = normalizarNoturno(params?.noturno || {}, horario || {});
   const feriado = isHoliday(data, feriados);
-  const trabalhaFeriado = horario?.trabalha_feriado === true || params?.geral?.trabalha_feriado === true;
+  const trabalhaFeriado = params?.geral?.trabalha_feriado === true
+    || horario?.trabalha_feriado === true
+    || horario?.considerar_feriado_dia_normal === true;
 
   // 1) Jornada específica do dia (override)
   if (jornadaOverride && (jornadaOverride.periodos?.length || jornadaOverride.carga_diaria)) {

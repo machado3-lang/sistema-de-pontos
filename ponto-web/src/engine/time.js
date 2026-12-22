@@ -111,9 +111,9 @@ export function isHoliday(dateStr, feriados = []) {
 
 /** Tipo do dia para fins de hora extra/DSR. */
 export function dayType(dateStr, feriados = []) {
-  if (isHoliday(dateStr, feriados)) return 'domingos_feriados';
+  if (isHoliday(dateStr, feriados)) return 'feriados';
   const key = weekdayKey(dateStr);
-  if (key === 'dom') return 'domingos_feriados';
+  if (key === 'dom') return 'domingos';
   if (key === 'sab') return 'sabados';
   return 'dias_uteis';
 }

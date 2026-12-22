@@ -113,6 +113,11 @@ function gerarLinhasFunc(doc, func, marcacoes, horarios, dataInicio, dataFim, co
       extraFaixa2: l.extraFaixa2,
       faixa1Pct: l.faixa1Pct,
       faixa2Pct: l.faixa2Pct,
+      extraDiurnoMin: l.extraDiurnoMin || 0,
+      extraNoturnoMin: l.extraNoturnoMin || 0,
+      extrasPorPercentual: l.extrasPorPercentual || [],
+      separarNoturno: params?.horas_extras?.separar_noturno !== false,
+      agruparPorPercentual: params?.horas_extras?.agrupar_por_percentual !== false,
       horasNoturnas: l.horasNoturnas,
       adicionalNoturno: l.adicionalNoturno,
       toleranciaAplicada: l.toleranciaMin,
@@ -130,6 +135,11 @@ function gerarLinhasFunc(doc, func, marcacoes, horarios, dataInicio, dataFim, co
     totalTrab: resultado.totais.totalTrab,
     totalEsp: resultado.totais.totalEsp,
     totalHE: resultado.totais.totalHE,
+    totalExtraDiurno: resultado.totais.totalExtraDiurno,
+    totalExtraNoturno: resultado.totais.totalExtraNoturno,
+    extrasPorPercentual: resultado.totais.extrasPorPercentual || [],
+    separarNoturno: params?.horas_extras?.separar_noturno !== false,
+    agruparPorPercentual: params?.horas_extras?.agrupar_por_percentual !== false,
     totalFalta: resultado.totais.totalFalta,
     totalNot: resultado.totais.totalNot,
     totalDSR: resultado.totais.totalDSR,
@@ -329,9 +339,27 @@ export default function RelatoriosTab({ usuario }) {
         acc.totalTrab += t.totalTrab; acc.totalEsp += t.totalEsp;
         acc.totalHE += t.totalHE; acc.totalFalta += t.totalFalta;
         acc.totalNot += t.totalNot;
+        acc.totalExtraDiurno += t.totalExtraDiurno || 0;
+        acc.totalExtraNoturno += t.totalExtraNoturno || 0;
+        for (const g of t.extrasPorPercentual || []) {
+          const atual = acc._pct.get(g.pct) || { pct: g.pct, minutos: 0, diurnoMin: 0, noturnoMin: 0 };
+          atual.minutos += g.minutos || 0;
+          atual.diurnoMin += g.diurnoMin || 0;
+          atual.noturnoMin += g.noturnoMin || 0;
+          acc._pct.set(g.pct, atual);
+        }
         return acc;
-      }, { totalTrab: 0, totalEsp: 0, totalHE: 0, totalFalta: 0, totalNot: 0 });
-      return { todos, ...agg, saldo: agg.totalTrab - agg.totalEsp };
+      }, { totalTrab: 0, totalEsp: 0, totalHE: 0, totalFalta: 0, totalNot: 0, totalExtraDiurno: 0, totalExtraNoturno: 0, _pct: new Map() });
+      const extrasPorPercentual = [...agg._pct.values()].filter(g => g.minutos > 0).sort((a, b) => a.pct - b.pct);
+      delete agg._pct;
+      return {
+        todos,
+        ...agg,
+        extrasPorPercentual,
+        separarNoturno: todos.every(t => t.separarNoturno !== false),
+        agruparPorPercentual: todos.some(t => t.agruparPorPercentual !== false),
+        saldo: agg.totalTrab - agg.totalEsp,
+      };
     }
     return null;
   }, [selectedFunc, visaoTodos, funcComMarcacoes, marcacoes, horarios, dataInicio, dataFim, correcoes, diasDescartados, parametrosMap, marcacoesDescartadas, feriados, jornadaExcecoes, justificativas]);
@@ -753,11 +781,16 @@ export default function RelatoriosTab({ usuario }) {
         if (l.descartado) return '—';
         return <span style={{ color: s > 0 ? 'var(--warning)' : s < -30 ? 'var(--danger)' : 'var(--success)' }}>{(s >= 0 ? '+' : '') + formatMinutos(Math.abs(s))}</span>;
       }
-      case 'he': return l.extraMin > 0
-        ? (l.extraFaixa2 > 0
+      case 'he': {
+        if (!(l.extraMin > 0)) return '—';
+        const base = l.extraFaixa2 > 0
           ? `${formatMinutos(l.extraFaixa1)} (${l.faixa1Pct}%) + ${formatMinutos(l.extraFaixa2)} (${l.faixa2Pct}%)`
-          : `${formatMinutos(l.extraMin)} (${l.percentualHE}%)`)
-        : '—';
+          : `${formatMinutos(l.extraMin)} (${l.percentualHE}%)`;
+        if (l.separarNoturno && ((l.extraDiurnoMin || 0) > 0 || (l.extraNoturnoMin || 0) > 0)) {
+          return `${base} · D ${formatMinutos(l.extraDiurnoMin || 0)} / N ${formatMinutos(l.extraNoturnoMin || 0)}`;
+        }
+        return base;
+      }
       case 'falta': return l.debitoMin > 0 ? formatMinutos(l.debitoMin) : (l.descartado ? 'FALTA' : '—');
       case 'noturno': return l.horasNoturnas > 0 ? `${formatMinutos(l.horasNoturnas)} (${l.adicionalNoturno}%)` : '—';
       case 'dsr': {
@@ -937,10 +970,21 @@ export default function RelatoriosTab({ usuario }) {
         <div className="data-table-container">
           {renderTable(dadosFunc.linhas)}
         </div>
-        <div style={{ marginTop: '1rem', display: 'flex', justifyContent: 'flex-end', gap: '1rem', fontWeight: 'bold', fontSize: '0.85rem', padding: '0.5rem', borderTop: '2px solid var(--glass-border)' }}>
+        <div style={{ marginTop: '1rem', display: 'flex', justifyContent: 'flex-end', gap: '1rem', flexWrap: 'wrap', fontWeight: 'bold', fontSize: '0.85rem', padding: '0.5rem', borderTop: '2px solid var(--glass-border)' }}>
           <span>Prev: {formatMinutos(dadosFunc.totalEsp)}</span>
           <span>Trab: {formatMinutos(dadosFunc.totalTrab)}</span>
           <span style={{ color: 'var(--warning)' }}>HE: {formatMinutos(dadosFunc.totalHE)}</span>
+          {dadosFunc.separarNoturno && (
+            <>
+              <span style={{ color: 'var(--warning)' }}>HE Diurna: {formatMinutos(dadosFunc.totalExtraDiurno || 0)}</span>
+              <span style={{ color: 'var(--accent-primary)' }}>HE Noturna: {formatMinutos(dadosFunc.totalExtraNoturno || 0)}</span>
+            </>
+          )}
+          {dadosFunc.agruparPorPercentual && (dadosFunc.extrasPorPercentual || []).length > 0 && (
+            <span style={{ color: 'var(--warning)' }}>
+              {(dadosFunc.extrasPorPercentual || []).map(g => `HE ${g.pct}%: ${formatMinutos(g.minutos)}`).join(' · ')}
+            </span>
+          )}
           <span style={{ color: 'var(--danger)' }}>Faltas: {formatMinutos(dadosFunc.totalFalta)}</span>
           <span style={{ color: 'var(--accent-primary)' }}>Noturno: {formatMinutos(dadosFunc.totalNot)}</span>
           <span style={{ color: dadosFunc.saldo > 0 ? 'var(--warning)' : dadosFunc.saldo < -30 ? 'var(--danger)' : 'var(--success)' }}>

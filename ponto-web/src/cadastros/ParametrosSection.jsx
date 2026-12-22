@@ -12,8 +12,17 @@ import {
 
 function getPadrao() {
   return {
+    geral: { trabalha_feriado: false },
     noturno: { percentual_adicional: 20, hora_reduzida_min: 52, hora_reduzida_seg: 30, inicio: '22:00', fim: '05:00' },
-    horas_extras: { dias_uteis: { faixa1_limite: 120, faixa1_pct: 50, faixa2_pct: 100 }, sabados: { faixa1_limite: 120, faixa1_pct: 50, faixa2_pct: 100 }, domingos_feriados: { faixa1_limite: 0, faixa1_pct: 100, faixa2_pct: 100 } },
+    horas_extras: {
+      dias_uteis: { faixa1_limite: 120, faixa1_pct: 50, faixa2_pct: 100 },
+      sabados: { faixa1_limite: 120, faixa1_pct: 50, faixa2_pct: 100 },
+      domingos: { faixa1_limite: 0, faixa1_pct: 100, faixa2_pct: 100 },
+      feriados: { faixa1_limite: 0, faixa1_pct: 100, faixa2_pct: 100 },
+      trabalho_em_folga: { ativo: true, faixa1_limite: 0, faixa1_pct: 100, faixa2_pct: 100 },
+      separar_noturno: true,
+      agrupar_por_percentual: true,
+    },
     banco_horas: { ativo: false, limite_positivo: 40, limite_negativo: 10, prazo_compensacao_dias: 90 },
     faltas_atrasos: { tolerancia_atraso_minutos: 10, desconto_dsr_faltas: true, faltas_para_perder_dsr: 5, falta_justificada_medico: true, carencia_dias_atestado: 15 },
     clt_art58: { metodo: 'clt_completo', tolerancia_entrada_minutos: 10, tolerancia_saida_minutos: 10, tolerancia_intervalo_minutos: 0 },

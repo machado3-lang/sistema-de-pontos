@@ -1081,3 +1081,63 @@ Conforme EC 141/2026 e Portaria MTE 2.041/2026 (art. 4º e art. 11, §§ 1º, 4�
   - **Relatórios/Espelho**: colunas **DSR** e **DSR s/ HE**; AEJ tipo 07
     considera os dias de DSR configurados.
 - Testes do motor: 69 checks OK (inclui 07:00 → 03:30 + 03:30 e HE em 1/6).
+
+---
+
+## 32. Parâmetros: layout, domingo × feriado e feriado como normal (22/12/2026)
+
+- **Layout de Parâmetros**: seções em abas; campos em cards e grade responsiva
+  (2 a 4 colunas); Horas Extras em 4 cards (Segunda a Sexta, Sábado, Domingo,
+  Feriado).
+- **Horas Extras separadas**:
+  - `horas_extras.dias_uteis`, `sabados`, `domingos`, `feriados`, cada um com
+    `faixa1_limite`, `faixa1_pct` e `faixa2_pct`;
+  - `trabalho_em_folga` mantém a regra de 100% para trabalho em folga;
+  - compatibilidade: `domingos_feriados` legado é migrado para `domingos` e
+    `feriados` na leitura/gravação dos parâmetros;
+  - motor: `dayType` agora retorna `dias_uteis`, `sabados`, `domingos` ou
+    `feriados` (feriado tem precedência sobre domingo).
+- **Feriado como dia normal**:
+  - opção movida do cadastro de horários para **Parâmetros → Feriados e
+    Domingos** (`geral.trabalha_feriado`);
+  - quando ligada, o feriado tem jornada prevista normal e a HE excedente usa o
+    percentual de `dias_uteis`;
+  - quando desligada, feriado é dia não previsto e o trabalho segue o
+    percentual de `feriados`;
+  - o motor mantém leitura do campo legado do horário
+    (`considerar_feriado_dia_normal` / `trabalha_feriado`) como fallback.
+- **Domingo**: sem toggle redundante para jornada; o horário já define se
+  trabalha domingo e o percentual fica em `horas_extras.domingos`.
+- Motor: 75 checks OK e build OK.
+
+---
+
+## 33. Extras diurnas/noturnas, agrupamento e trabalho em folga (22/12/2026)
+
+- **Trabalho em folga configurável** (`horas_extras.trabalho_em_folga`):
+  - card próprio em **Parâmetros → Horas Extras** com toggle `ativo` e faixas
+    (`faixa1_limite`, `faixa1_pct`, `faixa2_pct`), permitindo 100%, 120%, etc.;
+  - quando `ativo: false`, o trabalho em dia de folga usa os percentuais normais
+    do tipo do dia (útil/sábado/domingo/feriado);
+  - padrão continua 100%.
+- **Separação diurna/noturna**:
+  - cálculo corrigido: a parcela noturna é a diferença entre o noturno
+    trabalhado e o noturno previsto na jornada, aplicado só sobre as horas
+    extras (janela 22h–05h e fator de hora reduzida);
+  - `separar_noturno` (padrão `true`) controla a exibição em Apuração/Espelho
+    (quebra `D`/`N` vs total agrupado);
+  - `extrasPorPercentual` guarda a quebra por faixa com `diurnoMin`/`noturnoMin`.
+- **Agrupamento por percentual**:
+  - `agrupar_por_percentual` (padrão `true`);
+  - `agruparExtrasPorPercentual(linhas)` soma extras de mesmo percentual
+    (ex.: 100% de dias úteis + domingo/feriado) mantendo a origem por dia nos
+    lançamentos e a quebra diurna/noturna;
+  - totais do período expõem `extrasPorPercentual`.
+- **Apuração/Relatórios**:
+  - Apuração mostra no detalhe do dia a quebra diurna/noturna e o agrupado por
+    percentual; na grade, sublinha `D`/`N` na coluna Extra;
+  - Espelho mostra `HE Diurna`, `HE Noturna` e os totais agrupados por
+    percentual no rodapé, conforme os toggles.
+- Motor: 80 checks OK e build OK.
+- Ainda pendente (próximo passo): divisão por segmento de data/hora na virada
+  normal ↔ domingo/feriado (item C).

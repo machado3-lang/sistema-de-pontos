@@ -4,14 +4,14 @@
  */
 
 import {
-  toMinutes, formatMinutes, eachDate, addDays, weekdayName, dayType,
+  toMinutes, formatMinutes, eachDate, addDays, weekdayName, dayType, isHoliday,
 } from './time.js';
 import { normalizarParams } from './constants.js';
 import { resolverJornadaDoDia } from './schedule.js';
 import { normalizarMarcacoes, emparelharBatidas, somarPares } from './punch.js';
 import { aplicarTolerancia } from './tolerance.js';
 import { calcularNoturno } from './night.js';
-import { calcularExtras } from './overtime.js';
+import { calcularExtras, agruparExtrasPorPercentual } from './overtime.js';
 import { calcularFaltas } from './absence.js';
 import { aplicarJustificativas } from './justification.js';
 import { calcularDSR } from './dsr.js';
@@ -71,9 +71,18 @@ export function calcularDia({
   const tipoDia = dayType(data, feriados);
   const previstoMin = descartado ? 0 : jornada.cargaPrevistaMin;
   const temBatidas = batidas.length > 0;
-  const tipoParaExtras = (!jornada.trabalha && temBatidas && jornada.motivo === 'folga')
-    ? 'domingos_feriados'
-    : tipoDia;
+  const feriadoComoNormal = isHoliday(data, feriados) && (
+    params?.geral?.trabalha_feriado === true
+    || horario?.trabalha_feriado === true
+    || horario?.considerar_feriado_dia_normal === true
+  );
+  let tipoParaExtras = tipoDia;
+  const trabalhoFolgaAtivo = params?.horas_extras?.trabalho_em_folga?.ativo !== false;
+  if (!jornada.trabalha && temBatidas && jornada.motivo === 'folga') {
+    tipoParaExtras = trabalhoFolgaAtivo ? 'trabalho_em_folga' : tipoDia;
+  } else if (feriadoComoNormal) {
+    tipoParaExtras = 'dias_uteis';
+  }
 
   let tol = {
     trabalhadoBruto: 0,
@@ -116,12 +125,20 @@ export function calcularDia({
     periodos: [],
     noturno: jornada.noturno,
   });
+  const noturnoPrevisto = calcularNoturno({
+    pares: [],
+    periodos: jornada.periodos || [],
+    noturno: jornada.noturno,
+  });
+  // Parcela noturna que excede a jornada noturna prevista.
+  const noturnoExtraRelogio = Math.max(0, noturno.relogioMin - noturnoPrevisto.relogioMin);
+  const noturnoExtraMin = Math.round(noturnoExtraRelogio * (noturno.fator || 1));
 
   const extras = calcularExtras({
     extraMin: tol.extraMin,
     tipoDia: tipoParaExtras,
     params,
-    noturnoMin: noturno.reduzidoMin,
+    noturnoMin: noturnoExtraMin,
   });
 
   const faltas = calcularFaltas({
@@ -151,6 +168,17 @@ export function calcularDia({
     : faltas.faltaJustificadaMin + just.abonoFaltaMin;
   const extraFinalMin = just.extraMin;
   const extraRelocado = extraFinalMin < extras.extraMin;
+  const proporcaoExtra = extras.extraMin > 0
+    ? Math.max(0, Math.min(1, extraFinalMin / extras.extraMin))
+    : 0;
+  const extrasPorPercentual = (extras.faixas || [])
+    .map((f) => ({
+      pct: f.pct,
+      minutos: Math.round(f.minutos * proporcaoExtra),
+      diurnoMin: Math.round((f.diurnoMin || 0) * proporcaoExtra),
+      noturnoMin: Math.round((f.noturnoMin || 0) * proporcaoExtra),
+    }))
+    .filter((f) => f.minutos > 0);
   const atrasoFinalMin = descartado
     ? 0
     : Math.max(0, faltas.atrasoMin - just.abonoFaltaMin);
@@ -247,8 +275,9 @@ export function calcularDia({
     faixa1Pct: extras.faixa1Pct,
     faixa2Pct: extras.faixa2Pct,
     percentualHE: extras.percentualMedio,
-    extraDiurnoMin: extraRelocado ? 0 : extras.extraDiurnoMin,
-    extraNoturnoMin: extraRelocado ? 0 : extras.extraNoturnoMin,
+    extraDiurnoMin: Math.round(extras.extraDiurnoMin * proporcaoExtra),
+    extraNoturnoMin: Math.round(extras.extraNoturnoMin * proporcaoExtra),
+    extrasPorPercentual,
     tipoHora: extraFinalMin > 0 ? tipoParaExtras : '',
 
     intervaloPrevistoMin: jornada.intervaloPrevistoMin,
@@ -455,6 +484,7 @@ export function resumirLinhas(linhas = [], banco = null) {
     totalNot: t.totalNoturno,
     totalDSR: t.totalDSR,
     totalDSRDescanso: t.totalDSRDescanso,
+    extrasPorPercentual: agruparExtrasPorPercentual(linhas),
   };
 }
 

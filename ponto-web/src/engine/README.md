@@ -198,7 +198,8 @@ import {
 
 - `geral`: fechamento, arredondamento, ponto por exceção, feriado trabalhado.
 - `noturno`: adicional, hora reduzida, janela.
-- `horas_extras`: faixas por tipo de dia, acúmulo, separação noturna.
+- `horas_extras`: faixas por tipo de dia (`dias_uteis`, `sabados`, `domingos`, `feriados`, `trabalho_em_folga`), acúmulo, separação diurna/noturna (`separar_noturno`) e agrupamento por percentual (`agrupar_por_percentual`). `trabalho_em_folga` tem `ativo` + faixas próprias (ex.: 120%); quando desativado usa o tipo do dia. Parâmetros antigos com `domingos_feriados` são migrados para `domingos` + `feriados`.
+- `geral`: fechamento, arredondamento, ponto por exceção, `trabalha_feriado` (considerar feriado como dia normal).
 - `banco_horas`: piso, teto, controle diário/mensal, multiplicador, faixas.
 - `faltas_atrasos`: tolerância, DSR, falta somente dia inteiro.
 - `clt_art58`: método, limites por batida/dia, janela de casamento.
@@ -220,7 +221,7 @@ cd ponto-web
 npm run test:engine
 ```
 
-Cobrem: dia normal, HE com faixas, tolerância CLT e simples, falta de dia inteiro, feriado, trabalho em folga, noturno, escala cíclica, DSR (2 dias, horas divididas e reflexo de HE em 1/6), banco (piso/teto), justificativas (6 tipos), proteção de DSR, inconsistências configuráveis e AFD 1510/671 (tipo 3, tipo 7, cabeçalho, empregado e trailer). São 69 checks.
+Cobrem: dia normal, HE com faixas, domingo e feriado com percentuais próprios, feriado como dia normal, HE diurna/noturna, agrupamento por percentual, trabalho em folga configurável, tolerância CLT e simples, falta de dia inteiro, noturno, escala cíclica, DSR (2 dias, horas divididas e reflexo de HE em 1/6), banco (piso/teto), justificativas (6 tipos), proteção de DSR, inconsistências configuráveis e AFD 1510/671 (tipo 3, tipo 7, cabeçalho, empregado e trailer). São 80 checks.
 
 ## Compatibilidade
 

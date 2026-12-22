@@ -36,10 +36,22 @@ function mergeConfig(base, extra) {
   if (out.dsr && !['media_he', 'mensal'].includes(out.dsr.modulo_calc_dsr)) {
     out.dsr.modulo_calc_dsr = 'media_he';
   }
+  // Migra parâmetros antigos: domingos_feriados → domingos + feriados.
+  if (out.horas_extras?.domingos_feriados) {
+    const legado = out.horas_extras.domingos_feriados;
+    const extraDomingos = extra?.horas_extras?.domingos;
+    const extraFeriados = extra?.horas_extras?.feriados;
+    if (!extraDomingos) out.horas_extras.domingos = { ...out.horas_extras.domingos, ...legado };
+    if (!extraFeriados) out.horas_extras.feriados = { ...out.horas_extras.feriados, ...legado };
+    delete out.horas_extras.domingos_feriados;
+  }
   return out;
 }
 
 const CONFIG_PADRAO = {
+  geral: {
+    trabalha_feriado: false,
+  },
   noturno: {
     percentual_adicional: 20,
     hora_reduzida_min: 52,
@@ -50,7 +62,11 @@ const CONFIG_PADRAO = {
   horas_extras: {
     dias_uteis: { faixa1_limite: 120, faixa1_pct: 50, faixa2_pct: 100 },
     sabados: { faixa1_limite: 120, faixa1_pct: 50, faixa2_pct: 100 },
-    domingos_feriados: { faixa1_limite: 0, faixa1_pct: 100, faixa2_pct: 100 },
+    domingos: { faixa1_limite: 0, faixa1_pct: 100, faixa2_pct: 100 },
+    feriados: { faixa1_limite: 0, faixa1_pct: 100, faixa2_pct: 100 },
+    trabalho_em_folga: { ativo: true, faixa1_limite: 0, faixa1_pct: 100, faixa2_pct: 100 },
+    separar_noturno: true,
+    agrupar_por_percentual: true,
   },
   banco_horas: {
     ativo: false,
@@ -96,23 +112,46 @@ const SECOES = [
     ],
   },
   {
+    chave: 'geral', titulo: 'Feriados e Domingos',
+    descricao: 'Defina como feriados são tratados. Para domingo, o próprio horário já define se é dia trabalhado; o percentual de domingo fica em Horas Extras.',
+    icone: <Calendar size={18} />,
+    campos: [
+      { chave: 'trabalha_feriado', label: 'Considerar feriado como dia normal', tipo: 'toggle', ajuda: 'Quando ligado, o feriado tem jornada prevista normal e as horas extras usam o percentual de dias úteis. Quando desligado, trabalhar no feriado segue a regra de feriado (previsto 0 / extra de feriado).' },
+    ],
+  },
+  {
     chave: 'horas_extras', titulo: 'Horas Extras',
     descricao: 'Percentuais de acréscimo — duas faixas por tipo de dia. A 2ª faixa aplica-se ao excedente do limite da 1ª.',
     icone: <Clock size={18} />,
     campos: [
-      { chave: 'dias_uteis', sub: [
-        { chave: 'faixa1_limite', label: 'Limite 1ª faixa (seg-sex)', tipo: 'number', min: 0, max: 480, sufixo: 'min' },
-        { chave: 'faixa1_pct', label: '% 1ª faixa (seg-sex)', tipo: 'percent', min: 0, max: 200, sufixo: '%' },
-        { chave: 'faixa2_pct', label: '% 2ª faixa (seg-sex)', tipo: 'percent', min: 0, max: 200, sufixo: '%' },
+      { chave: 'dias_uteis', titulo: 'Segunda a Sexta', sub: [
+        { chave: 'faixa1_limite', label: 'Limite 1ª faixa', tipo: 'number', min: 0, max: 480, sufixo: 'min' },
+        { chave: 'faixa1_pct', label: '% 1ª faixa', tipo: 'percent', min: 0, max: 200, sufixo: '%' },
+        { chave: 'faixa2_pct', label: '% 2ª faixa', tipo: 'percent', min: 0, max: 200, sufixo: '%' },
       ]},
-      { chave: 'sabados', sub: [
-        { chave: 'faixa1_limite', label: 'Limite 1ª faixa (sáb)', tipo: 'number', min: 0, max: 480, sufixo: 'min' },
-        { chave: 'faixa1_pct', label: '% 1ª faixa (sáb)', tipo: 'percent', min: 0, max: 200, sufixo: '%' },
-        { chave: 'faixa2_pct', label: '% 2ª faixa (sáb)', tipo: 'percent', min: 0, max: 200, sufixo: '%' },
+      { chave: 'sabados', titulo: 'Sábado', sub: [
+        { chave: 'faixa1_limite', label: 'Limite 1ª faixa', tipo: 'number', min: 0, max: 480, sufixo: 'min' },
+        { chave: 'faixa1_pct', label: '% 1ª faixa', tipo: 'percent', min: 0, max: 200, sufixo: '%' },
+        { chave: 'faixa2_pct', label: '% 2ª faixa', tipo: 'percent', min: 0, max: 200, sufixo: '%' },
       ]},
-      { chave: 'domingos_feriados', sub: [
-        { chave: 'faixa1_pct', label: '% Domingos/Feriados', tipo: 'percent', min: 0, max: 200, sufixo: '%' },
+      { chave: 'domingos', titulo: 'Domingo', sub: [
+        { chave: 'faixa1_limite', label: 'Limite 1ª faixa', tipo: 'number', min: 0, max: 480, sufixo: 'min' },
+        { chave: 'faixa1_pct', label: '% 1ª faixa', tipo: 'percent', min: 0, max: 200, sufixo: '%' },
+        { chave: 'faixa2_pct', label: '% 2ª faixa', tipo: 'percent', min: 0, max: 200, sufixo: '%' },
       ]},
+      { chave: 'feriados', titulo: 'Feriado', sub: [
+        { chave: 'faixa1_limite', label: 'Limite 1ª faixa', tipo: 'number', min: 0, max: 480, sufixo: 'min' },
+        { chave: 'faixa1_pct', label: '% 1ª faixa', tipo: 'percent', min: 0, max: 200, sufixo: '%' },
+        { chave: 'faixa2_pct', label: '% 2ª faixa', tipo: 'percent', min: 0, max: 200, sufixo: '%' },
+      ]},
+      { chave: 'trabalho_em_folga', titulo: 'Trabalho em Folga', sub: [
+        { chave: 'ativo', label: 'Usar regra própria para trabalho em folga', tipo: 'toggle' },
+        { chave: 'faixa1_limite', label: 'Limite 1ª faixa', tipo: 'number', min: 0, max: 480, sufixo: 'min', depende: 'ativo' },
+        { chave: 'faixa1_pct', label: '% 1ª faixa', tipo: 'percent', min: 0, max: 200, sufixo: '%', depende: 'ativo' },
+        { chave: 'faixa2_pct', label: '% 2ª faixa', tipo: 'percent', min: 0, max: 200, sufixo: '%', depende: 'ativo' },
+      ]},
+      { chave: 'separar_noturno', label: 'Separar extras diurnas e noturnas', tipo: 'toggle', ajuda: 'Exibe a quebra diurna/noturna na Apuração e no Espelho. Desligado mostra o total agrupado.' },
+      { chave: 'agrupar_por_percentual', label: 'Agrupar extras de mesmo percentual', tipo: 'toggle', ajuda: 'Agrupa nos totais as extras que têm o mesmo percentual (ex.: 100% de dias úteis + domingo/feriado).' },
     ],
   },
   {
@@ -239,22 +278,43 @@ function Campo({ secao, campo, config, onChange, onChangeDiasDsr }) {
     const pode = !campo.depende || config[secao]?.[campo.depende];
     if (!pode) return null;
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', padding: '0.75rem', background: 'rgba(0,0,0,0.15)', borderRadius: '8px' }}>
-        {campo.sub.map(sub => (
-          <div key={sub.chave} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.85rem' }}>
-            <span style={{ color: 'var(--text-secondary)', minWidth: sub.tipo === 'time' ? '160px' : '120px' }}>{sub.label}</span>
-            <input
-              type={sub.tipo === 'percent' ? 'number' : sub.tipo}
-              className="form-input"
-              value={obj[sub.chave] ?? ''}
-              min={sub.min}
-              max={sub.max}
-              onChange={e => onChange(secao, campo.chave, sub.chave, sub.tipo === 'number' || sub.tipo === 'percent' ? Number(e.target.value) : e.target.value)}
-              style={inputStyle}
-            />
-            {sub.sufixo && <span style={{ color: 'var(--text-muted)', fontSize: '0.8rem', minWidth: '30px' }}>{sub.sufixo}</span>}
-          </div>
-        ))}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+        {campo.titulo && (
+          <strong style={{ fontSize: '0.85rem', color: 'var(--accent-primary)' }}>{campo.titulo}</strong>
+        )}
+        {campo.sub.map(sub => {
+          if (sub.depende && !obj[sub.depende]) return null;
+          if (sub.tipo === 'toggle') {
+            return (
+              <label key={sub.chave} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                <input
+                  type="checkbox"
+                  checked={obj[sub.chave] !== false}
+                  onChange={e => onChange(secao, campo.chave, sub.chave, e.target.checked)}
+                  style={{ accentColor: 'var(--accent-primary)' }}
+                />
+                {sub.label}
+              </label>
+            );
+          }
+          return (
+            <label key={sub.chave} style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+              {sub.label}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                <input
+                  type={sub.tipo === 'percent' ? 'number' : sub.tipo}
+                  className="form-input"
+                  value={obj[sub.chave] ?? ''}
+                  min={sub.min}
+                  max={sub.max}
+                  onChange={e => onChange(secao, campo.chave, sub.chave, sub.tipo === 'number' || sub.tipo === 'percent' ? Number(e.target.value) : e.target.value)}
+                  style={{ ...inputStyle, width: '100%' }}
+                />
+                {sub.sufixo && <span style={{ color: 'var(--text-muted)', fontSize: '0.75rem', minWidth: '28px' }}>{sub.sufixo}</span>}
+              </div>
+            </label>
+          );
+        })}
       </div>
     );
   }
@@ -262,42 +322,47 @@ function Campo({ secao, campo, config, onChange, onChangeDiasDsr }) {
   if (campo.tipo === 'toggle') {
     const valor = config[secao]?.[campo.chave];
     return (
-      <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', fontSize: '0.85rem' }}>
-        <input type="checkbox" checked={!!valor} onChange={e => onChange(secao, campo.chave, null, e.target.checked)} style={{ accentColor: 'var(--accent-primary)' }} />
-        {campo.label}
-      </label>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+        <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+          <input type="checkbox" checked={!!valor} onChange={e => onChange(secao, campo.chave, null, e.target.checked)} style={{ accentColor: 'var(--accent-primary)' }} />
+          {campo.label}
+        </label>
+        {campo.ajuda && <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)', lineHeight: 1.4 }}>{campo.ajuda}</span>}
+      </div>
     );
   }
 
   if (campo.tipo === 'select') {
     const valor = config[secao]?.[campo.chave];
     return (
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.85rem' }}>
-        <span style={{ color: 'var(--text-secondary)', minWidth: '120px' }}>{campo.label}</span>
-        <select className="form-input" value={valor || ''} onChange={e => onChange(secao, campo.chave, null, e.target.value)} style={inputStyle}>
+      <label style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+        {campo.label}
+        <select className="form-input" value={valor || ''} onChange={e => onChange(secao, campo.chave, null, e.target.value)} style={{ ...inputStyle, width: '100%', textAlign: 'left' }}>
           {(campo.opcoes || []).map(([val, label]) => (
             <option key={val} value={val}>{label}</option>
           ))}
         </select>
-      </div>
+      </label>
     );
   }
 
   const valor = config[secao]?.[campo.chave];
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.85rem' }}>
-      <span style={{ color: 'var(--text-secondary)', minWidth: campo.tipo === 'time' ? '160px' : '120px' }}>{campo.label}</span>
-      <input
-        type={campo.tipo === 'percent' ? 'number' : campo.tipo}
-        className="form-input"
-        value={valor ?? ''}
-        min={campo.min}
-        max={campo.max}
-        onChange={e => onChange(secao, campo.chave, null, campo.tipo === 'number' || campo.tipo === 'percent' ? Number(e.target.value) : e.target.value)}
-        style={inputStyle}
-      />
-      {campo.sufixo && <span style={{ color: 'var(--text-muted)', fontSize: '0.8rem', minWidth: '30px' }}>{campo.sufixo}</span>}
-    </div>
+    <label style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+      {campo.label}
+      <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+        <input
+          type={campo.tipo === 'percent' ? 'number' : campo.tipo}
+          className="form-input"
+          value={valor ?? ''}
+          min={campo.min}
+          max={campo.max}
+          onChange={e => onChange(secao, campo.chave, null, campo.tipo === 'number' || campo.tipo === 'percent' ? Number(e.target.value) : e.target.value)}
+          style={{ ...inputStyle, width: '100%', textAlign: campo.tipo === 'time' ? 'left' : 'center' }}
+        />
+        {campo.sufixo && <span style={{ color: 'var(--text-muted)', fontSize: '0.75rem', minWidth: '28px' }}>{campo.sufixo}</span>}
+      </div>
+    </label>
   );
 }
 
@@ -381,9 +446,20 @@ export default function ParametrosConfig({ initialConfig, nome, onSave, onVoltar
                 <h4 style={{ fontSize: '0.95rem', fontWeight: 600, margin: 0 }}>{s.titulo}</h4>
               </div>
               <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '1rem' }}>{s.descricao}</p>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: '0.75rem', alignItems: 'start' }}>
                 {camposVisiveis.map(c => (
-                  <Campo key={c.chave} secao={s.chave} campo={c} config={config} onChange={handleChange} onChangeDiasDsr={handleDiasDsr} />
+                  <div
+                    key={c.chave}
+                    style={{
+                      background: 'rgba(0,0,0,0.12)',
+                      border: '1px solid var(--glass-border)',
+                      borderRadius: '10px',
+                      padding: '0.85rem',
+                      gridColumn: ['dias_semana', 'horas_dsr'].includes(c.tipo) || (c.tipo === 'toggle' && c.ajuda) ? '1 / -1' : undefined,
+                    }}
+                  >
+                    <Campo key={c.chave} secao={s.chave} campo={c} config={config} onChange={handleChange} onChangeDiasDsr={handleDiasDsr} />
+                  </div>
                 ))}
               </div>
             </div>

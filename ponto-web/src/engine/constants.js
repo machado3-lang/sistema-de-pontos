@@ -11,6 +11,9 @@ export const WEEKDAY_LABELS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta
 export const DAY_TYPES = {
   UTIL: 'dias_uteis',
   SABADO: 'sabados',
+  DOMINGO: 'domingos',
+  FERIADO: 'feriados',
+  // Legado (parâmetros antigos)
   DOMINGO_FERIADO: 'domingos_feriados',
 };
 
@@ -50,10 +53,17 @@ export const DEFAULT_PARAMS = {
     modo: 'simples',
     dias_uteis: { faixa1_limite: 120, faixa1_pct: 50, faixa2_pct: 100 },
     sabados: { faixa1_limite: 120, faixa1_pct: 50, faixa2_pct: 100 },
+    domingos: { faixa1_limite: 0, faixa1_pct: 100, faixa2_pct: 100 },
+    feriados: { faixa1_limite: 0, faixa1_pct: 100, faixa2_pct: 100 },
+    // Trabalho em dia de folga: regra própria configurável.
+    // Quando `ativo: false`, usa os percentuais normais do tipo de dia.
+    trabalho_em_folga: { ativo: true, faixa1_limite: 0, faixa1_pct: 100, faixa2_pct: 100 },
+    // Legado: usado apenas para migrar parâmetros antigos.
     domingos_feriados: { faixa1_limite: 0, faixa1_pct: 100, faixa2_pct: 100 },
     // 'diario' ou 'mensal' (acúmulo antes de aplicar as faixas).
     acumulo: 'diario',
     separar_noturno: true,
+    agrupar_por_percentual: true,
     // Faixas avançadas: [{ limite: 120, pct: 50 }, { limite: 240, pct: 75 }, ...]
     faixas: [],
   },
@@ -130,7 +140,15 @@ function mergeDeep(base, extra) {
 
 /** Mescla os parâmetros informados com os padrões, sem mutar o original. */
 export function normalizarParams(params) {
-  return mergeDeep(DEFAULT_PARAMS, params || {});
+  const raw = params || {};
+  const merged = mergeDeep(DEFAULT_PARAMS, raw);
+  // Compatibilidade: parâmetros antigos tinham apenas `domingos_feriados`.
+  const legado = raw?.horas_extras?.domingos_feriados;
+  if (legado) {
+    merged.horas_extras.domingos = { ...legado, ...(raw.horas_extras.domingos || {}) };
+    merged.horas_extras.feriados = { ...legado, ...(raw.horas_extras.feriados || {}) };
+  }
+  return merged;
 }
 
 /** Cópia profunda segura para os parâmetros padrão. */

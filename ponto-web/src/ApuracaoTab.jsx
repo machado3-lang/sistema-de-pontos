@@ -236,6 +236,11 @@ export default function ApuracaoTab({ usuario }) {
           extraFaixa2: l.extraFaixa2,
           faixa1Pct: l.faixa1Pct,
           faixa2Pct: l.faixa2Pct,
+          extraDiurnoMin: l.extraDiurnoMin || 0,
+          extraNoturnoMin: l.extraNoturnoMin || 0,
+          extrasPorPercentual: l.extrasPorPercentual || [],
+          separarNoturno: params?.horas_extras?.separar_noturno !== false,
+          agruparPorPercentual: params?.horas_extras?.agrupar_por_percentual !== false,
           horasNoturnas: l.horasNoturnas,
           adicionalNoturno: l.adicionalNoturno,
           toleranciaAplicada: l.toleranciaMin,
@@ -324,6 +329,11 @@ export default function ApuracaoTab({ usuario }) {
           tipoHora: info.tipoHora, percentualHE: info.percentualHE || 0,
           extraFaixa1: info.extraFaixa1 || 0, extraFaixa2: info.extraFaixa2 || 0,
           faixa1Pct: info.faixa1Pct || 0, faixa2Pct: info.faixa2Pct || 0,
+          extraDiurnoMin: info.extraDiurnoMin || 0,
+          extraNoturnoMin: info.extraNoturnoMin || 0,
+          extrasPorPercentual: info.extrasPorPercentual || [],
+          separarNoturno: info.separarNoturno !== false,
+          agruparPorPercentual: info.agruparPorPercentual !== false,
           horasNoturnas: info.horasNoturnas, adicionalNoturno: info.adicionalNoturno,
           toleranciaAplicada: info.toleranciaAplicada,
         });
@@ -621,7 +631,14 @@ export default function ApuracaoTab({ usuario }) {
                         <td>{formatMinutos(normais)}</td>
                         <td>{formatMinutos(p.horasNoturnas || 0)}</td>
                         <td style={{ color: atraso > 0 ? 'var(--danger)' : 'var(--text-muted)' }}>{formatMinutos(atraso)}</td>
-                        <td style={{ color: (p.extraMin || 0) > 0 ? 'var(--warning)' : 'var(--text-muted)' }}>{formatMinutos(p.extraMin || 0)}</td>
+                        <td style={{ color: (p.extraMin || 0) > 0 ? 'var(--warning)' : 'var(--text-muted)' }}>
+                          {formatMinutos(p.extraMin || 0)}
+                          {p.separarNoturno && (p.extraMin || 0) > 0 && (
+                            <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
+                              D {formatMinutos(p.extraDiurnoMin || 0)} · N {formatMinutos(p.extraNoturnoMin || 0)}
+                            </div>
+                          )}
+                        </td>
                         <td>{formatMinutos(p.dsrDescansoMin || p.dsrMin || 0)}</td>
                         <td>{formatMinutos(p.dsrMin || 0)}</td>
                         <td>{formatMinutos(p.bancoMin || 0)}</td>
@@ -808,6 +825,16 @@ export default function ApuracaoTab({ usuario }) {
                           : ` (${selectedPendencia.percentualHE}%)`
                         }
                       </div>
+                      {selectedPendencia.separarNoturno && (
+                        <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
+                          Diurna {formatMinutos(selectedPendencia.extraDiurnoMin || 0)} · Noturna {formatMinutos(selectedPendencia.extraNoturnoMin || 0)}
+                        </div>
+                      )}
+                      {selectedPendencia.agruparPorPercentual && (selectedPendencia.extrasPorPercentual || []).length > 0 && (
+                        <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
+                          {(selectedPendencia.extrasPorPercentual || []).map(g => `${g.pct}%: ${formatMinutos(g.minutos)}`).join(' · ')}
+                        </div>
+                      )}
                     </div>
                   )}
                   {selectedPendencia.debitoMin > 0 && (

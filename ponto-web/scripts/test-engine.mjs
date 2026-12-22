@@ -157,6 +157,41 @@ check('feriado nao previsto', diaFeriado.previstoMin === 0, diaFeriado.previstoM
 check('feriado trabalhado vira extra 240', diaFeriado.extraMin === 240, diaFeriado.extraMin);
 check('feriado extra 100%', diaFeriado.percentualHE === 100, diaFeriado.percentualHE);
 
+const horarioDomingo = {
+  id: 6, tipo: 'Fixa', ativo: true,
+  dias: { ...dias, dom: { ativo: true, periodos: [{ entrada: '08:00', saida: '12:00' }, { entrada: '13:00', saida: '17:00' }] } },
+};
+const diaDomingoExtra = E.calcularDia({
+  data: '2026-11-01', funcionario: {}, horario: horarioDomingo,
+  params: { horas_extras: { domingos: { faixa1_limite: 0, faixa1_pct: 60, faixa2_pct: 60 } } },
+  marcacoes: [{ hora: '08:00' }, { hora: '12:00' }, { hora: '13:00' }, { hora: '19:00' }],
+});
+check('domingo usa percentual proprio', diaDomingoExtra.percentualHE === 60, diaDomingoExtra.percentualHE);
+
+const diaFeriadoPct = E.calcularDia({
+  data: '2026-11-02', funcionario: {}, horario, params: { horas_extras: { feriados: { faixa1_limite: 0, faixa1_pct: 70, faixa2_pct: 70 } } },
+  marcacoes: [{ hora: '08:00' }, { hora: '12:00' }, { hora: '13:00' }, { hora: '17:00' }],
+});
+check('feriado usa percentual proprio', diaFeriadoPct.percentualHE === 70 && diaFeriadoPct.previstoMin === 0, { pct: diaFeriadoPct.percentualHE, prev: diaFeriadoPct.previstoMin });
+
+const diaFeriadoNormal = E.calcularDia({
+  data: '2026-11-02', funcionario: {}, horario,
+  params: {
+    geral: { trabalha_feriado: true },
+    horas_extras: {
+      dias_uteis: { faixa1_limite: 120, faixa1_pct: 50, faixa2_pct: 100 },
+      feriados: { faixa1_limite: 0, faixa1_pct: 70, faixa2_pct: 70 },
+    },
+  },
+  marcacoes: [{ hora: '08:00' }, { hora: '12:00' }, { hora: '13:00' }, { hora: '19:00' }],
+});
+check('feriado como normal tem previsto', diaFeriadoNormal.previstoMin === 480, diaFeriadoNormal.previstoMin);
+check('feriado como normal usa percentual de dia util', diaFeriadoNormal.extraMin === 120 && diaFeriadoNormal.percentualHE === 50, { extra: diaFeriadoNormal.extraMin, pct: diaFeriadoNormal.percentualHE });
+
+const paramsLegado = E.normalizarParams({ horas_extras: { domingos_feriados: { faixa1_limite: 0, faixa1_pct: 85, faixa2_pct: 85 } } });
+check('legado domingos_feriados migra para domingos', paramsLegado.horas_extras.domingos.faixa1_pct === 85, paramsLegado.horas_extras.domingos);
+check('legado domingos_feriados migra para feriados', paramsLegado.horas_extras.feriados.faixa1_pct === 85, paramsLegado.horas_extras.feriados);
+
 const horarioNoturno = {
   id: 2, tipo: 'Turno Noturno', ativo: true, adicional_noturno: 20,
   dias: { ...dias, seg: { ativo: true, periodos: [{ entrada: '22:00', saida: '05:00' }] } },
@@ -172,6 +207,48 @@ const periodoNoturno = E.calcularPeriodo({
 const linhaNoturna = periodoNoturno.linhas.find((l) => l.data === '2026-10-26');
 check('noturno trabalhado 420', linhaNoturna.trabalhadoMin === 420, linhaNoturna.trabalhadoMin);
 check('noturno reduzido 480', Math.round(linhaNoturna.noturnoMin) === 480, linhaNoturna.noturnoMin);
+
+const paramsJanelaLonga = { clt_art58: { janela_minutos: 600 } };
+const diaExtraNoturno = E.calcularDia({
+  data: '2026-10-30', funcionario: {}, horario, params: paramsJanelaLonga,
+  marcacoes: [{ hora: '08:00' }, { hora: '12:00' }, { hora: '13:00' }, { hora: '23:00' }],
+});
+check('extra diurna e noturna separadas', diaExtraNoturno.extraMin === 360 && diaExtraNoturno.extraNoturnoMin === 69 && diaExtraNoturno.extraDiurnoMin === 291, { total: diaExtraNoturno.extraMin, d: diaExtraNoturno.extraDiurnoMin, n: diaExtraNoturno.extraNoturnoMin });
+
+const paramsNoturnoExtra = { geral: { fechamento_horas: 7 } };
+const periodoNoturnoExtra = E.calcularPeriodo({
+  funcionario: {}, doc: '12345678901', horario: horarioNoturno, params: paramsNoturnoExtra,
+  dataInicio: '2026-10-26', dataFim: '2026-10-26',
+  marcacoes: [{ data: '2026-10-26', hora: '22:00' }, { data: '2026-10-27', hora: '06:00' }],
+});
+const linhaNoturnaExtra = periodoNoturnoExtra.linhas[0];
+check('extra apos janela noturna e diurna', linhaNoturnaExtra.extraMin === 60 && linhaNoturnaExtra.extraNoturnoMin === 0 && linhaNoturnaExtra.extraDiurnoMin === 60, { total: linhaNoturnaExtra.extraMin, d: linhaNoturnaExtra.extraDiurnoMin, n: linhaNoturnaExtra.extraNoturnoMin });
+
+const diaDiaUtilPct100 = E.calcularDia({
+  data: '2026-10-30', funcionario: {}, horario, params,
+  marcacoes: [{ hora: '08:00' }, { hora: '12:00' }, { hora: '13:00' }, { hora: '21:00' }],
+});
+const diaDomingo100 = E.calcularDia({
+  data: '2026-11-01', funcionario: {}, horario: horarioDomingo, params,
+  marcacoes: [{ hora: '08:00' }, { hora: '12:00' }, { hora: '13:00' }, { hora: '19:00' }],
+});
+const agrupado = E.agruparExtrasPorPercentual([diaDiaUtilPct100, diaDomingo100]);
+const grupo100 = agrupado.find(g => g.pct === 100);
+check('agrupa extras de mesmo percentual', grupo100 && grupo100.minutos === 240, agrupado);
+
+const diaFolga120 = E.calcularDia({
+  data: '2026-10-31', funcionario: {}, horario,
+  params: { horas_extras: { trabalho_em_folga: { ativo: true, faixa1_limite: 0, faixa1_pct: 120, faixa2_pct: 120 } } },
+  marcacoes: [{ hora: '08:00' }, { hora: '12:00' }],
+});
+check('trabalho em folga percentual configuravel', diaFolga120.percentualHE === 120, diaFolga120.percentualHE);
+
+const diaFolgaNormal = E.calcularDia({
+  data: '2026-10-31', funcionario: {}, horario,
+  params: { horas_extras: { trabalho_em_folga: { ativo: false } } },
+  marcacoes: [{ hora: '08:00' }, { hora: '10:00' }],
+});
+check('trabalho em folga desativado usa tipo do dia', diaFolgaNormal.percentualHE === 50 && diaFolgaNormal.extraMin === 120, { pct: diaFolgaNormal.percentualHE, extra: diaFolgaNormal.extraMin });
 
 const periodoDSR = E.calcularPeriodo({
   funcionario: {}, doc: '12345678901', horario, params,

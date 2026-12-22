@@ -91,7 +91,9 @@ export function calcularDSR({ linhas = [], params = {} } = {}) {
         && (l.trabalha === false || l.trabalha === undefined);
       if (ehDiaDsr) return true;
       if (cfg.inclui_feriados === false) return false;
-      return l.motivo === 'feriado' || (l.tipoDia === 'domingos_feriados' && key === 'dom');
+      return l.motivo === 'feriado' || (
+        ['domingos', 'domingos_feriados'].includes(l.tipoDia) && key === 'dom'
+      );
     });
 
     const totalHE = dias.reduce((acc, l) => acc + (l.extraMin || 0), 0);

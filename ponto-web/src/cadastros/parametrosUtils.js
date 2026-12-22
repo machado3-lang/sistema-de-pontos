@@ -94,7 +94,7 @@ function calcDSR(periodo, params) {
   });
   const res = calcularDSREngine({ linhas, params: normalizarParams(params) });
   const diasUteis = linhas.filter((l) => l.tipoDia === 'dias_uteis').length;
-  const domingosFeriados = linhas.filter((l) => l.tipoDia === 'domingos_feriados').length;
+  const domingosFeriados = linhas.filter((l) => ['domingos', 'feriados', 'domingos_feriados'].includes(l.tipoDia)).length;
   const totalHE = linhas.reduce((acc, l) => acc + l.extraMin, 0);
   return {
     dsrMinutos: res.dsrMin,
