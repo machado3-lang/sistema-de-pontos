@@ -22,6 +22,53 @@ import {
   segmentarPorDataENoturno,
   alocarMinutosInteiros,
 } from './intervals.js';
+import { calcularInterjornadas } from './interjornada.js';
+
+function aplicarExtraInterjornada(linha, params) {
+  if (!(linha.interjornadaExtraMin > 0)) return;
+  let tipoDia = linha.tipoDia || 'dias_uteis';
+  if (tipoDia === 'feriados' && params?.geral?.trabalha_feriado) tipoDia = 'dias_uteis';
+  const res = calcularExtras({
+    extraMin: linha.interjornadaExtraMin,
+    tipoDia,
+    params,
+  });
+  linha.extraMin = (linha.extraMin || 0) + res.extraMin;
+  linha.extraDiurnoMin = (linha.extraDiurnoMin || 0) + res.extraDiurnoMin;
+  linha.extraNoturnoMin = (linha.extraNoturnoMin || 0) + res.extraNoturnoMin;
+
+  const mapa = new Map();
+  for (const g of linha.extrasPorPercentual || []) mapa.set(g.pct, { ...g });
+  for (const f of res.faixas) {
+    const g = mapa.get(f.pct) || { pct: f.pct, minutos: 0, diurnoMin: 0, noturnoMin: 0 };
+    g.minutos += f.minutos;
+    g.diurnoMin += f.diurnoMin || 0;
+    g.noturnoMin += f.noturnoMin || 0;
+    mapa.set(f.pct, g);
+  }
+  const grupos = [...mapa.values()].filter((g) => g.minutos > 0).sort((a, b) => a.pct - b.pct);
+  linha.extrasPorPercentual = grupos;
+  linha.extraFaixa1 = grupos[0]?.minutos || 0;
+  linha.faixa1Pct = grupos[0]?.pct || 0;
+  linha.extraFaixa2 = grupos.slice(1).reduce((acc, g) => acc + g.minutos, 0);
+  linha.faixa2Pct = grupos[1]?.pct || 0;
+  const totalExtra = grupos.reduce((acc, g) => acc + g.minutos, 0);
+  linha.percentualHE = totalExtra > 0
+    ? Math.round(grupos.reduce((acc, g) => acc + g.minutos * g.pct, 0) / totalExtra)
+    : 0;
+  linha.tipoHora = linha.tipoHora && linha.tipoHora !== 'interjornada'
+    ? `${linha.tipoHora}+interjornada`
+    : 'interjornada';
+
+  const porTipo = { ...(linha.extrasPorTipoDia || {}) };
+  const atual = porTipo[tipoDia] || { minutos: 0, diurnoMin: 0, noturnoMin: 0 };
+  porTipo[tipoDia] = {
+    minutos: (atual.minutos || 0) + res.extraMin,
+    diurnoMin: (atual.diurnoMin || 0) + res.extraDiurnoMin,
+    noturnoMin: (atual.noturnoMin || 0) + res.extraNoturnoMin,
+  };
+  linha.extrasPorTipoDia = porTipo;
+}
 
 function calcularIntervalo({ pares = [], jornada, params = {} }) {
   if (!pares.length) return { realMin: 0, faltanteMin: 0 };
@@ -414,6 +461,18 @@ export function calcularDia({
     intervaloPrevistoMin: jornada.intervaloPrevistoMin,
     intervaloRealMin: intervalo.realMin,
     intervaloFaltanteMin: intervalo.faltanteMin,
+    intervaloDiferencaMin: intervalo.realMin - jornada.intervaloPrevistoMin,
+    extraIntervaloMin: Math.max(0, jornada.intervaloPrevistoMin - intervalo.realMin),
+    atrasoIntervaloMin: Math.max(0, intervalo.realMin - jornada.intervaloPrevistoMin),
+    pulouAlmoco: jornada.periodos.length >= 2 && (tol.pares || []).length === 1,
+
+    interjornadaMin: 0,
+    interjornadaFaltanteMin: 0,
+    interjornadaDsrAplicavel: false,
+    interjornadaDsrFaltanteMin: 0,
+    interjornadaExtraMin: 0,
+    interjornadaSaidaAnterior: null,
+    interjornadaEntradaAtual: null,
 
     ocorrencias,
     memoria,
@@ -541,6 +600,27 @@ export function calcularPeriodo({
     linhas.push(linha);
   }
 
+  // Interjornada (11h) e bloco semanal (35h)
+  calcularInterjornadas({ linhas, params: paramsNorm, feriados });
+  const minimoInterjornada = toMinutes(paramsNorm?.intervalo?.interjornada_minima || '11:00') || 660;
+  for (const l of linhas) {
+    if (l.interjornadaFaltanteMin > 0) {
+      l.ocorrencias.push({
+        tipo: 'interjornada',
+        mensagem: `Interjornada de ${formatMinutes(l.interjornadaMin)} (mínimo ${formatMinutes(minimoInterjornada)})`,
+      });
+    }
+    if (l.interjornadaDsrAplicavel && l.interjornadaDsrFaltanteMin > 0) {
+      l.ocorrencias.push({
+        tipo: 'interjornada_dsr',
+        mensagem: `Descanso semanal de ${formatMinutes(l.interjornadaMin)} (mínimo 35h — falta ${formatMinutes(l.interjornadaDsrFaltanteMin)})`,
+      });
+    }
+    if (l.interjornadaExtraMin > 0) {
+      aplicarExtraInterjornada(l, paramsNorm);
+    }
+  }
+
   // DSR
   const dsr = calcularDSR({ linhas, params: paramsNorm, feriados });
   for (const l of linhas) {
@@ -552,24 +632,6 @@ export function calcularPeriodo({
 
   // Banco de horas
   const banco = calcularBanco({ linhas, params: paramsNorm, saldoInicial: bancoSaldoInicial });
-
-  // Interjornada (mínimo de 11h entre a saída de um dia e a entrada do próximo)
-  const minimoInterjornada = paramsNorm?.intervalo?.interjornada_minutos || 660;
-  for (let i = 1; i < linhas.length; i++) {
-    const anterior = linhas[i - 1];
-    const atual = linhas[i];
-    const ultimaSaida = [...(anterior.pares || [])].reverse().find((p) => p.saida)?.saida;
-    const primeiraEntrada = atual.pares?.[0]?.entrada;
-    if (ultimaSaida && primeiraEntrada) {
-      const diff = (primeiraEntrada.minutes + 1440) - ultimaSaida.minutes;
-      if (diff > 0 && diff < minimoInterjornada) {
-        atual.ocorrencias.push({
-          tipo: 'interjornada',
-          mensagem: `Interjornada de ${formatMinutes(diff)} (mínimo ${formatMinutes(minimoInterjornada)})`,
-        });
-      }
-    }
-  }
 
   const totais = resumirLinhas(linhas, banco);
   return { funcionario, doc: docFunc, linhas, totais, dsr, banco };
@@ -592,11 +654,15 @@ export function resumirLinhas(linhas = [], banco = null) {
     totalDSR: 0,
     totalDSRDescanso: 0,
     totalDSRDebito: 0,
-    totalAtraso: 0,
     totalTolerancia: 0,
     totalExtraDiurno: 0,
     totalExtraNoturno: 0,
     totalIntervaloFaltante: 0,
+    totalExtraIntervalo: 0,
+    totalAtrasoIntervalo: 0,
+    totalInterjornadaFaltante: 0,
+    totalInterjornadaDsrFaltante: 0,
+    totalInterjornadaExtra: 0,
     totalAbono: 0,
     totalAjuste: 0,
   };
@@ -632,6 +698,11 @@ export function resumirLinhas(linhas = [], banco = null) {
     t.totalExtraDiurno += l.extraDiurnoMin || 0;
     t.totalExtraNoturno += l.extraNoturnoMin || 0;
     t.totalIntervaloFaltante += l.intervaloFaltanteMin || 0;
+    t.totalExtraIntervalo += l.extraIntervaloMin || 0;
+    t.totalAtrasoIntervalo += l.atrasoIntervaloMin || 0;
+    t.totalInterjornadaFaltante += l.interjornadaFaltanteMin || 0;
+    t.totalInterjornadaDsrFaltante += l.interjornadaDsrFaltanteMin || 0;
+    t.totalInterjornadaExtra += l.interjornadaExtraMin || 0;
     t.totalAbono += l.abonoJustificativaMin || 0;
     t.totalAjuste += l.ajusteMin || 0;
   }

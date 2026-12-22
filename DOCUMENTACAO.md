@@ -709,7 +709,7 @@ Cobrem: dia normal, HE com faixas, tolerância CLT e simples, falta de dia
 inteiro, feriado, trabalho em folga, noturno, escala cíclica, DSR, banco
 (piso/teto), justificativas (6 tipos), proteção de DSR, inconsistências
 configuráveis e AFD 1510/671 (tipo 3, tipo 7, cabeçalho, empregado e trailer).
-São 127 checks.
+São 134 checks.
 
 ---
 

@@ -16,4 +16,5 @@ export * from './dsr.js';
 export * from './bank.js';
 export * from './calculator.js';
 export * from './intervals.js';
+export * from './interjornada.js';
 export * from './afd.js';

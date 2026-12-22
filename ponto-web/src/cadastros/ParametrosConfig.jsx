@@ -86,6 +86,14 @@ const CONFIG_PADRAO = {
     tolerancia_saida_minutos: 10,
     tolerancia_intervalo_minutos: 0,
   },
+  intervalo: {
+    tolerancia_minutos: 5,
+    interjornada_minima: '11:00',
+    interjornada_extra_ativa: false,
+    interjornada_dsr_ativa: false,
+    interjornada_dsr_minima: '35:00',
+    interjornada_dsr_extra_ativa: false,
+  },
   dsr: {
     dias_semana: ['dom', 'sab'],
     horas_total: '',
@@ -176,6 +184,19 @@ const SECOES = [
     icone: <AlertTriangle size={18} />,
     campos: [
       { chave: 'nao_descontar_faltas_de_normais', label: 'Não descontar faltas das horas normais', tipo: 'toggle', ajuda: 'Quando desligado, as horas normais ficam limitadas ao previsto; quando ligado, considera o total trabalhado como normal.' },
+    ],
+  },
+  {
+    chave: 'intervalo', titulo: 'Intervalo / Interjornada',
+    descricao: 'Intervalo intrajornada (refeição), descanso mínimo entre jornadas (Art. 66 CLT — sugestão 11:00) e bloco semanal de 35h (11h + 24h de DSR), ambos editáveis.',
+    icone: <Clock size={18} />,
+    campos: [
+      { chave: 'tolerancia_minutos', label: 'Tolerância do intervalo (min)', tipo: 'number', min: 0, max: 120, sufixo: 'min' },
+      { chave: 'interjornada_minima', label: 'Descanso mínimo de interjornada', tipo: 'duracao' },
+      { chave: 'interjornada_extra_ativa', label: 'Contabilizar interjornada não cumprida como hora extra', tipo: 'toggle' },
+      { chave: 'interjornada_dsr_ativa', label: 'Validar descanso semanal de 35h (interjornada + DSR)', tipo: 'toggle' },
+      { chave: 'interjornada_dsr_minima', label: 'Descanso mínimo semanal (11h + 24h DSR)', tipo: 'duracao' },
+      { chave: 'interjornada_dsr_extra_ativa', label: 'Contabilizar falta do bloco 35h como hora extra', tipo: 'toggle', depende: 'interjornada_dsr_ativa' },
     ],
   },
   {
@@ -333,6 +354,23 @@ function Campo({ secao, campo, config, onChange, onChangeDiasDsr }) {
         </label>
         {campo.ajuda && <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)', lineHeight: 1.4 }}>{campo.ajuda}</span>}
       </div>
+    );
+  }
+
+  if (campo.tipo === 'duracao') {
+    const valor = config[secao]?.[campo.chave] ?? '';
+    return (
+      <label style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+        {campo.label}
+        <input
+          type="text"
+          className="form-input"
+          value={valor}
+          placeholder="HH:MM"
+          onChange={e => onChange(secao, campo.chave, null, e.target.value)}
+          style={{ ...inputStyle, width: '110px', textAlign: 'left' }}
+        />
+      </label>
     );
   }
 

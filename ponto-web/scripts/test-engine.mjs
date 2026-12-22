@@ -441,6 +441,75 @@ const diaFlexTol20 = E.calcularDia({
 });
 check('dia flex aplica tolerancia e gera extra excedente', diaFlexTol20.extraMin === 10, diaFlexTol20.extraMin);
 
+const diaIntraExtra = E.calcularDia({
+  data: '2026-10-30', funcionario: {}, horario, params,
+  marcacoes: [{ hora: '08:00' }, { hora: '12:00' }, { hora: '12:30' }, { hora: '17:00' }],
+});
+check('intrajornada extra e intervalo real',
+  diaIntraExtra.intervaloPrevistoMin === 60 && diaIntraExtra.intervaloRealMin === 30 && diaIntraExtra.extraIntervaloMin === 30 && diaIntraExtra.atrasoIntervaloMin === 0,
+  { prev: diaIntraExtra.intervaloPrevistoMin, real: diaIntraExtra.intervaloRealMin, extra: diaIntraExtra.extraIntervaloMin, atraso: diaIntraExtra.atrasoIntervaloMin });
+
+const diaIntraAtraso = E.calcularDia({
+  data: '2026-10-30', funcionario: {}, horario, params,
+  marcacoes: [{ hora: '08:00' }, { hora: '12:00' }, { hora: '14:00' }, { hora: '17:00' }],
+});
+check('intrajornada atraso no intervalo', diaIntraAtraso.atrasoIntervaloMin === 60 && diaIntraAtraso.extraIntervaloMin === 0, { atraso: diaIntraAtraso.atrasoIntervaloMin, extra: diaIntraAtraso.extraIntervaloMin });
+
+const diaPulouAlmoco = E.calcularDia({
+  data: '2026-10-30', funcionario: {}, horario, params,
+  marcacoes: [{ hora: '08:00' }, { hora: '17:00' }],
+});
+check('pulou almoco', diaPulouAlmoco.pulouAlmoco === true && diaPulouAlmoco.intervaloRealMin === 0 && diaPulouAlmoco.extraIntervaloMin === 60, { pulou: diaPulouAlmoco.pulouAlmoco, real: diaPulouAlmoco.intervaloRealMin, extra: diaPulouAlmoco.extraIntervaloMin });
+
+const periodoInter11 = E.calcularPeriodo({
+  funcionario: {}, doc: '12345678901', horario,
+  params: { intervalo: { interjornada_minima: '11:00' } },
+  dataInicio: '2026-10-26', dataFim: '2026-10-27',
+  marcacoes: [
+    { data: '2026-10-26', hora: '08:00' }, { data: '2026-10-26', hora: '12:00' }, { data: '2026-10-26', hora: '13:00' }, { data: '2026-10-26', hora: '23:00' },
+    { data: '2026-10-27', hora: '08:00' }, { data: '2026-10-27', hora: '12:00' }, { data: '2026-10-27', hora: '13:00' }, { data: '2026-10-27', hora: '17:00' },
+  ],
+});
+const linhaInter11 = periodoInter11.linhas.find((l) => l.data === '2026-10-27');
+check('interjornada 11h falta 02:00',
+  linhaInter11.interjornadaMin === 540 && linhaInter11.interjornadaFaltanteMin === 120 && linhaInter11.interjornadaExtraMin === 0,
+  { desc: linhaInter11.interjornadaMin, falta: linhaInter11.interjornadaFaltanteMin, extra: linhaInter11.interjornadaExtraMin });
+check('interjornada identifica marcacoes',
+  linhaInter11.interjornadaSaidaAnterior?.data === '2026-10-26' && linhaInter11.interjornadaSaidaAnterior?.hora === '23:00'
+  && linhaInter11.interjornadaEntradaAtual?.data === '2026-10-27' && linhaInter11.interjornadaEntradaAtual?.hora === '08:00',
+  { saida: linhaInter11.interjornadaSaidaAnterior, entrada: linhaInter11.interjornadaEntradaAtual });
+
+const periodoInter11Extra = E.calcularPeriodo({
+  funcionario: {}, doc: '12345678901', horario,
+  params: { intervalo: { interjornada_minima: '11:00', interjornada_extra_ativa: true } },
+  dataInicio: '2026-10-26', dataFim: '2026-10-27',
+  marcacoes: [
+    { data: '2026-10-26', hora: '08:00' }, { data: '2026-10-26', hora: '12:00' }, { data: '2026-10-26', hora: '13:00' }, { data: '2026-10-26', hora: '23:00' },
+    { data: '2026-10-27', hora: '08:00' }, { data: '2026-10-27', hora: '12:00' }, { data: '2026-10-27', hora: '13:00' }, { data: '2026-10-27', hora: '17:00' },
+  ],
+});
+const linhaInter11Extra = periodoInter11Extra.linhas.find((l) => l.data === '2026-10-27');
+check('interjornada nao cumprida vira extra', linhaInter11Extra.interjornadaExtraMin === 120 && linhaInter11Extra.extraMin === 120, { inter: linhaInter11Extra.interjornadaExtraMin, extra: linhaInter11Extra.extraMin });
+
+const horarioComSabado = {
+  ...horario,
+  dias: { ...dias, sab: { ativo: true, periodos: [{ entrada: '08:00', saida: '12:00' }, { entrada: '13:00', saida: '17:00' }] } },
+};
+const periodoInter35 = E.calcularPeriodo({
+  funcionario: {}, doc: '12345678901', horario: horarioComSabado,
+  params: { intervalo: { interjornada_minima: '11:00', interjornada_dsr_ativa: true, interjornada_dsr_minima: '35:00', interjornada_dsr_extra_ativa: true } },
+  dataInicio: '2026-10-24', dataFim: '2026-10-26',
+  marcacoes: [
+    { data: '2026-10-24', hora: '08:00' }, { data: '2026-10-24', hora: '12:00' }, { data: '2026-10-24', hora: '13:00' }, { data: '2026-10-24', hora: '23:00' },
+    { data: '2026-10-26', hora: '08:00' }, { data: '2026-10-26', hora: '12:00' }, { data: '2026-10-26', hora: '13:00' }, { data: '2026-10-26', hora: '17:00' },
+  ],
+});
+const linhaInter35 = periodoInter35.linhas.find((l) => l.data === '2026-10-26');
+check('interjornada DSR 35h falta 02:00',
+  linhaInter35.interjornadaDsrAplicavel === true && linhaInter35.interjornadaMin === 1980
+  && linhaInter35.interjornadaDsrFaltanteMin === 120 && linhaInter35.interjornadaExtraMin === 120 && linhaInter35.extraMin === 120,
+  { aplicavel: linhaInter35.interjornadaDsrAplicavel, desc: linhaInter35.interjornadaMin, falta: linhaInter35.interjornadaDsrFaltanteMin, extra: linhaInter35.interjornadaExtraMin, extraMin: linhaInter35.extraMin });
+
 const periodoDSR = E.calcularPeriodo({
   funcionario: {}, doc: '12345678901', horario, params,
   dataInicio: '2026-10-26', dataFim: '2026-11-01',

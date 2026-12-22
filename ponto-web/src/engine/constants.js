@@ -99,10 +99,15 @@ export const DEFAULT_PARAMS = {
     janela_minutos: 240,
   },
   intervalo: {
-    intrajornada_minutos: 60,
     tolerancia_minutos: 5,
-    descontar_faltante: false,
-    interjornada_minutos: 660,
+    // Descanso mínimo entre jornadas (Art. 66 CLT) — sugestão 11:00, editável.
+    interjornada_minima: '11:00',
+    // Se true, a falta de interjornada vira hora extra no dia da nova entrada.
+    interjornada_extra_ativa: false,
+    // Bloco semanal: 11h de interjornada + 24h de DSR = 35h (editável).
+    interjornada_dsr_ativa: false,
+    interjornada_dsr_minima: '35:00',
+    interjornada_dsr_extra_ativa: false,
   },
   dsr: {
     // Dois dias de repouso semanal (EC 141/2026). Ordem: 1º e 2º dia.

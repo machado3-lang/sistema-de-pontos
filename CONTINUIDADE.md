@@ -1283,3 +1283,36 @@ Conforme EC 141/2026 e Portaria MTE 2.041/2026 (art. 4º e art. 11, §§ 1º, 4�
     informados, com fallback aos parâmetros.
 - Nomes **Escala Flexível** e **Eventual** mantidos conforme definido.
 - Testes: 127 checks OK e build OK (fechamento por horário e Fixa noturna).
+
+---
+
+## 39. Intrajornada e Interjornada (22/12/2026)
+
+- **Novo módulo `engine/interjornada.js`**:
+  - calcula o descanso entre a última saída da jornada anterior e a primeira
+    entrada do dia atual;
+  - `interjornadaMin`, `interjornadaFaltanteMin` (mínimo de 11h, editável),
+    `interjornadaSaidaAnterior`/`interjornadaEntradaAtual`;
+  - bloco semanal de 35h (11h + 24h DSR, editável): quando habilitado e há
+    dia de DSR/feriado entre as jornadas, gera `interjornadaDsrAplicavel`,
+    `interjornadaDsrFaltanteMin`;
+  - opção de contabilizar a falta de interjornada (11h) ou do bloco 35h como
+    hora extra (`interjornadaExtraMin`), aplicando os percentuais do dia da
+    nova entrada.
+- **Intrajornada**:
+  - novos campos por dia: `extraIntervaloMin` (trabalhado durante o intervalo),
+    `atrasoIntervaloMin` (intervalo maior que o previsto), `intervaloDiferencaMin`
+    e `pulouAlmoco`;
+  - o impacto no total trabalhado/extra continua sendo único (sem duplicar).
+- **Parâmetros → Intervalo / Interjornada**:
+  - `tolerancia_minutos`;
+  - `interjornada_minima` (sugestão `11:00`, editável);
+  - `interjornada_extra_ativa`;
+  - `interjornada_dsr_ativa` + `interjornada_dsr_minima` (sugestão `35:00`, editável);
+  - `interjornada_dsr_extra_ativa`.
+- **Apuração/Relatórios**:
+  - painel do dia mostra cards de Intervalo (intra) e Interjornada com saída
+    anterior → entrada atual, falta para 11h e bloco 35h;
+  - Espelho ganhou colunas **Intervalo**, **Extra Intervalo**, **Atraso
+    Intervalo**, **Interjornada** e **Interjornada DSR (35h)**.
+- Testes: 134 checks OK e build OK.

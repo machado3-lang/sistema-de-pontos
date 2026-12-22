@@ -37,6 +37,11 @@ const COLUNAS = [
   { key: 'he', label: 'Hora Extra', padrão: true },
   { key: 'falta', label: 'Falta', padrão: false },
   { key: 'atraso', label: 'Atraso', padrão: false },
+  { key: 'intervalo', label: 'Intervalo', padrão: false },
+  { key: 'extraIntervalo', label: 'Extra Intervalo', padrão: false },
+  { key: 'atrasoIntervalo', label: 'Atraso Intervalo', padrão: false },
+  { key: 'interjornada', label: 'Interjornada', padrão: false },
+  { key: 'interjornadaDsr', label: 'Interjornada DSR (35h)', padrão: false },
   { key: 'noturno', label: 'Noturno', padrão: true },
   { key: 'dsr', label: 'DSR', padrão: false },
   { key: 'dsrHE', label: 'DSR s/ HE', padrão: false },
@@ -130,6 +135,18 @@ function gerarLinhasFunc(doc, func, marcacoes, horarios, dataInicio, dataFim, co
       noturnoPorTipoDia: l.noturnoPorTipoDia || {},
       adicionalNoturno: l.adicionalNoturno,
       toleranciaAplicada: l.toleranciaMin,
+      intervaloPrevistoMin: l.intervaloPrevistoMin || 0,
+      intervaloRealMin: l.intervaloRealMin || 0,
+      extraIntervaloMin: l.extraIntervaloMin || 0,
+      atrasoIntervaloMin: l.atrasoIntervaloMin || 0,
+      pulouAlmoco: !!l.pulouAlmoco,
+      interjornadaMin: l.interjornadaMin || 0,
+      interjornadaFaltanteMin: l.interjornadaFaltanteMin || 0,
+      interjornadaDsrAplicavel: !!l.interjornadaDsrAplicavel,
+      interjornadaDsrFaltanteMin: l.interjornadaDsrFaltanteMin || 0,
+      interjornadaExtraMin: l.interjornadaExtraMin || 0,
+      interjornadaSaidaAnterior: l.interjornadaSaidaAnterior || null,
+      interjornadaEntradaAtual: l.interjornadaEntradaAtual || null,
       dsrMin: l.dsrMin,
       dsrDescansoMin: l.dsrDescansoMin,
       dsrDebitoMin: l.dsrDebitoMin || 0,
@@ -162,6 +179,11 @@ function gerarLinhasFunc(doc, func, marcacoes, horarios, dataInicio, dataFim, co
     totalDSR: resultado.totais.totalDSR,
     totalDSRDescanso: resultado.totais.totalDSRDescanso,
     totalDSRDebito: resultado.totais.totalDSRDebito || 0,
+    totalExtraIntervalo: resultado.totais.totalExtraIntervalo || 0,
+    totalAtrasoIntervalo: resultado.totais.totalAtrasoIntervalo || 0,
+    totalInterjornadaFaltante: resultado.totais.totalInterjornadaFaltante || 0,
+    totalInterjornadaDsrFaltante: resultado.totais.totalInterjornadaDsrFaltante || 0,
+    totalInterjornadaExtra: resultado.totais.totalInterjornadaExtra || 0,
     saldo: resultado.totais.saldo,
   };
 }
@@ -828,6 +850,25 @@ export default function RelatoriosTab({ usuario }) {
         return v > 0 ? formatMinutos(v) : (l.descartado ? 'FALTA' : '—');
       }
       case 'atraso': return l.atrasoMin > 0 ? formatMinutos(l.atrasoMin) : '—';
+      case 'intervalo': {
+        if (!(l.intervaloPrevistoMin > 0) && !(l.intervaloRealMin > 0)) return '—';
+        const base = `${formatMinutos(l.intervaloRealMin || 0)} / ${formatMinutos(l.intervaloPrevistoMin || 0)}`;
+        return l.pulouAlmoco ? `${base} (pulou almoço)` : base;
+      }
+      case 'extraIntervalo': return l.extraIntervaloMin > 0 ? formatMinutos(l.extraIntervaloMin) : '—';
+      case 'atrasoIntervalo': return l.atrasoIntervaloMin > 0 ? formatMinutos(l.atrasoIntervaloMin) : '—';
+      case 'interjornada': {
+        if (!(l.interjornadaMin > 0)) return '—';
+        const base = formatMinutos(l.interjornadaMin);
+        if (l.interjornadaFaltanteMin > 0) return `${base} (falta ${formatMinutos(l.interjornadaFaltanteMin)})`;
+        return base;
+      }
+      case 'interjornadaDsr': {
+        if (!l.interjornadaDsrAplicavel || !(l.interjornadaMin > 0)) return '—';
+        const base = formatMinutos(l.interjornadaMin);
+        if (l.interjornadaDsrFaltanteMin > 0) return `${base} (falta ${formatMinutos(l.interjornadaDsrFaltanteMin)})`;
+        return base;
+      }
       case 'noturno': {
         const total = l.noturnoTotalMin ?? l.horasNoturnas ?? 0;
         if (!(total > 0)) return '—';

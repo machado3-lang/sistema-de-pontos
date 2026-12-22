@@ -71,7 +71,8 @@ const linha = calcularDia({
 | `extrasPorPercentual`, `extrasPorTipoDia` | agrupamento por percentual e quebra por tipo de dia real (virada de data) |
 | `noturnoMin`, `noturnoNormalMin`, `noturnoExtraReduzidoMin`, `noturnoTotalMin`, `noturnoPorTipoDia`, `adicionalNoturno`, `horasNoturnas` | noturno: normal × extra × total (reduzidos), divisão por tipo de dia real e relógio |
 | `toleranciaMin`, `toleranciaAplicada` | tolerância aplicada |
-| `intervaloPrevistoMin`, `intervaloRealMin`, `intervaloFaltanteMin` | intervalos |
+| `intervaloPrevistoMin`, `intervaloRealMin`, `intervaloFaltanteMin`, `extraIntervaloMin`, `atrasoIntervaloMin`, `pulouAlmoco` | intrajornada |
+| `interjornadaMin`, `interjornadaFaltanteMin`, `interjornadaDsrAplicavel`, `interjornadaDsrFaltanteMin`, `interjornadaExtraMin`, `interjornadaSaidaAnterior`, `interjornadaEntradaAtual` | interjornada (11h) e bloco semanal (35h) |
 | `ocorrencias`, `memoria` | auditoria |
 | `dsrMin`, `dsrDescansoMin`, `bancoMin` | preenchidos no período (`dsrDescansoMin` = horas de descanso do dia; `dsrMin` = reflexo de HE) |
 | `total_minutos`, `total_formatado` | compatibilidade com a UI antiga |
@@ -204,7 +205,7 @@ import {
 - `banco_horas`: piso, teto, controle diário/mensal, multiplicador, faixas.
 - `faltas_atrasos`: `nao_descontar_faltas_de_normais`. O débito é separado em `faltaMin` (dia inteiro) e `atrasoMin` (parcial); `debitoMin` é o total. Tolerâncias ficam em `clt_art58`; desconto de DSR fica em `dsr`.
 - `clt_art58`: método, limites por batida/dia, janela de casamento. No modo `clt_completo` segue Art. 58 + Súmula 366/TST (exemplos Secullum): desvio >5min por batida conta automaticamente; desvios ≤5min só contam se a soma diária da coluna passar de 10min; ausência de marcação é falta direta; marcações inesperadas são extra direto; dias compensados ficam fora dessa conta.
-- `intervalo`: intrajornada, tolerância, interjornada.
+- `intervalo`: `tolerancia_minutos`, `interjornada_minima` (padrão `11:00`), `interjornada_extra_ativa`, `interjornada_dsr_ativa`, `interjornada_dsr_minima` (padrão `35:00`), `interjornada_dsr_extra_ativa`.
 - `dsr`: `dias_semana` (dois dias do DSR), `horas_total` (total semanal dividido entre os dias), percentual sobre o reflexo de 1/6 das HE, feriados, módulo, `primeiro_dia_semana`, `descontar_faltas`, `maximo_faltas_horas` (horas na semana; `null` = não descontar; `0` = qualquer falta), `descontar_somente_dia_inteiro` e `modo_desconto` (`integral`/`proporcional`). Gera `dsrDebitoMin`/`dsrPerdido` por dia.
 
 ## Como adicionar uma regra
@@ -222,7 +223,7 @@ cd ponto-web
 npm run test:engine
 ```
 
-Cobrem: dia normal, HE com faixas, domingo e feriado com percentuais próprios, feriado como dia normal, HE diurna/noturna, agrupamento por percentual, trabalho em folga configurável, tolerância CLT e simples, falta de dia inteiro, noturno, escala cíclica, DSR (2 dias, horas divididas e reflexo de HE em 1/6), banco (piso/teto), justificativas (6 tipos), proteção de DSR, inconsistências configuráveis e AFD 1510/671 (tipo 3, tipo 7, cabeçalho, empregado e trailer). São 127 checks (inclui os 21 exemplos oficiais do Secullum do Art. 58).
+Cobrem: dia normal, HE com faixas, domingo e feriado com percentuais próprios, feriado como dia normal, HE diurna/noturna, agrupamento por percentual, trabalho em folga configurável, tolerância CLT e simples, falta de dia inteiro, noturno, escala cíclica, DSR (2 dias, horas divididas e reflexo de HE em 1/6), banco (piso/teto), justificativas (6 tipos), proteção de DSR, inconsistências configuráveis e AFD 1510/671 (tipo 3, tipo 7, cabeçalho, empregado e trailer). São 134 checks (inclui os 21 exemplos oficiais do Secullum do Art. 58).
 
 ## Compatibilidade
 

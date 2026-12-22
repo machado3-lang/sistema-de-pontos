@@ -254,6 +254,19 @@ export default function ApuracaoTab({ usuario }) {
           dsrDescansoMin: l.dsrDescansoMin,
           dsrDebitoMin: l.dsrDebitoMin || 0,
           dsrPerdido: !!l.dsrPerdido,
+          intervaloPrevistoMin: l.intervaloPrevistoMin || 0,
+          intervaloRealMin: l.intervaloRealMin || 0,
+          intervaloFaltanteMin: l.intervaloFaltanteMin || 0,
+          extraIntervaloMin: l.extraIntervaloMin || 0,
+          atrasoIntervaloMin: l.atrasoIntervaloMin || 0,
+          pulouAlmoco: !!l.pulouAlmoco,
+          interjornadaMin: l.interjornadaMin || 0,
+          interjornadaFaltanteMin: l.interjornadaFaltanteMin || 0,
+          interjornadaDsrAplicavel: !!l.interjornadaDsrAplicavel,
+          interjornadaDsrFaltanteMin: l.interjornadaDsrFaltanteMin || 0,
+          interjornadaExtraMin: l.interjornadaExtraMin || 0,
+          interjornadaSaidaAnterior: l.interjornadaSaidaAnterior || null,
+          interjornadaEntradaAtual: l.interjornadaEntradaAtual || null,
           bancoMin: l.bancoMin,
         };
       }
@@ -336,6 +349,19 @@ export default function ApuracaoTab({ usuario }) {
           dsrDescansoMin: info.dsrDescansoMin || 0,
           dsrDebitoMin: info.dsrDebitoMin || 0,
           dsrPerdido: !!info.dsrPerdido,
+          intervaloPrevistoMin: info.intervaloPrevistoMin || 0,
+          intervaloRealMin: info.intervaloRealMin || 0,
+          intervaloFaltanteMin: info.intervaloFaltanteMin || 0,
+          extraIntervaloMin: info.extraIntervaloMin || 0,
+          atrasoIntervaloMin: info.atrasoIntervaloMin || 0,
+          pulouAlmoco: !!info.pulouAlmoco,
+          interjornadaMin: info.interjornadaMin || 0,
+          interjornadaFaltanteMin: info.interjornadaFaltanteMin || 0,
+          interjornadaDsrAplicavel: !!info.interjornadaDsrAplicavel,
+          interjornadaDsrFaltanteMin: info.interjornadaDsrFaltanteMin || 0,
+          interjornadaExtraMin: info.interjornadaExtraMin || 0,
+          interjornadaSaidaAnterior: info.interjornadaSaidaAnterior || null,
+          interjornadaEntradaAtual: info.interjornadaEntradaAtual || null,
           justificativas: info.justificativas || [],
           tipoHora: info.tipoHora, percentualHE: info.percentualHE || 0,
           extraFaixa1: info.extraFaixa1 || 0, extraFaixa2: info.extraFaixa2 || 0,
@@ -842,7 +868,7 @@ export default function ApuracaoTab({ usuario }) {
               </div>
             </div>
 
-            {(selectedPendencia.extraMin > 0 || selectedPendencia.horasNoturnas > 0 || selectedPendencia.toleranciaAplicada > 0 || selectedPendencia.debitoMin > 0 || selectedPendencia.abonoMin > 0 || selectedPendencia.ajusteMin !== 0 || selectedPendencia.faltaJustificadaMin > 0) && (
+            {(selectedPendencia.extraMin > 0 || selectedPendencia.horasNoturnas > 0 || selectedPendencia.toleranciaAplicada > 0 || selectedPendencia.debitoMin > 0 || selectedPendencia.abonoMin > 0 || selectedPendencia.ajusteMin !== 0 || selectedPendencia.faltaJustificadaMin > 0 || selectedPendencia.intervaloPrevistoMin > 0 || selectedPendencia.intervaloRealMin > 0 || selectedPendencia.interjornadaMin > 0) && (
               <div style={{ marginBottom: '2rem' }}>
                 <h4 style={{ marginBottom: '0.75rem', color: 'var(--text-secondary)' }}>Detalhamento</h4>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: '0.75rem' }}>
@@ -917,6 +943,42 @@ export default function ApuracaoTab({ usuario }) {
                           <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>{partes.join(' · ')}</div>
                         ) : null;
                       })()}
+                    </div>
+                  )}
+                  {(selectedPendencia.intervaloPrevistoMin > 0 || selectedPendencia.intervaloRealMin > 0 || selectedPendencia.pulouAlmoco) && (
+                    <div style={{ background: 'rgba(14,165,233,0.1)', border: '1px solid rgba(14,165,233,0.3)', padding: '0.75rem', borderRadius: '8px' }}>
+                      <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Intervalo (Intrajornada)</div>
+                      <div style={{ fontSize: '1.1rem', fontWeight: 'bold', color: 'var(--accent-primary)' }}>{formatMinutos(selectedPendencia.intervaloRealMin || 0)}</div>
+                      <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
+                        Previsto {formatMinutos(selectedPendencia.intervaloPrevistoMin || 0)}
+                        {(selectedPendencia.extraIntervaloMin || 0) > 0 && ` · Extra ${formatMinutos(selectedPendencia.extraIntervaloMin)}`}
+                        {(selectedPendencia.atrasoIntervaloMin || 0) > 0 && ` · Atraso ${formatMinutos(selectedPendencia.atrasoIntervaloMin)}`}
+                      </div>
+                      {selectedPendencia.pulouAlmoco && (
+                        <div style={{ fontSize: '0.68rem', color: 'var(--danger)' }}>Pulou almoço</div>
+                      )}
+                    </div>
+                  )}
+                  {selectedPendencia.interjornadaMin > 0 && (
+                    <div style={{ background: 'rgba(168,85,247,0.1)', border: '1px solid rgba(168,85,247,0.3)', padding: '0.75rem', borderRadius: '8px' }}>
+                      <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Interjornada</div>
+                      <div style={{ fontSize: '1.1rem', fontWeight: 'bold', color: selectedPendencia.interjornadaFaltanteMin > 0 ? 'var(--danger)' : 'var(--success)' }}>
+                        {formatMinutos(selectedPendencia.interjornadaMin)}
+                      </div>
+                      {selectedPendencia.interjornadaFaltanteMin > 0 && (
+                        <div style={{ fontSize: '0.68rem', color: 'var(--danger)' }}>Falta {formatMinutos(selectedPendencia.interjornadaFaltanteMin)} para 11h</div>
+                      )}
+                      {selectedPendencia.interjornadaDsrAplicavel && selectedPendencia.interjornadaDsrFaltanteMin > 0 && (
+                        <div style={{ fontSize: '0.68rem', color: 'var(--danger)' }}>Bloco 35h: falta {formatMinutos(selectedPendencia.interjornadaDsrFaltanteMin)}</div>
+                      )}
+                      {selectedPendencia.interjornadaExtraMin > 0 && (
+                        <div style={{ fontSize: '0.68rem', color: 'var(--warning)' }}>Como extra: {formatMinutos(selectedPendencia.interjornadaExtraMin)}</div>
+                      )}
+                      {selectedPendencia.interjornadaSaidaAnterior && selectedPendencia.interjornadaEntradaAtual && (
+                        <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)' }}>
+                          {selectedPendencia.interjornadaSaidaAnterior.data} {selectedPendencia.interjornadaSaidaAnterior.hora} → {selectedPendencia.interjornadaEntradaAtual.data} {selectedPendencia.interjornadaEntradaAtual.hora}
+                        </div>
+                      )}
                     </div>
                   )}
                   {selectedPendencia.toleranciaAplicada > 0 && (
