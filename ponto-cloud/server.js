@@ -17,6 +17,7 @@ import { createAuditoriaRouter } from './routes/auditoria.js';
 import * as pushStore from './push-store.js';
 import { criptografar, precisaCriptografar } from './secret-box.js';
 import { relayRequest, relayConfigurado, provedorAtual } from './rep-relay.js';
+import { statusConfiguracao as statusIzcloudApi } from './izcloud-client.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = join(__dirname, 'data');
@@ -153,6 +154,8 @@ app.get('/api/health', async (req, res) => {
     // 'izcloud' quando IZCLOUD_URL está definido; 'direct' caso contrário.
     rep_provider: provedorAtual(),
     rep_relay: relayConfigurado(),
+    // API v1 server-to-server (credenciais próprias da integração).
+    izcloud_api: statusIzcloudApi().configurado,
   });
 });
 

@@ -201,4 +201,14 @@ export const api = {
   auditoria: {
     list: (params = {}) => request(`/api/auditoria${qs(params)}`),
   },
+
+  izcloud: {
+    status: () => request('/api/izcloud/status'),
+    testar: () => request('/api/izcloud/testar', { method: 'POST', body: {} }),
+    sync: () => request('/api/izcloud/sync', { method: 'POST', body: {} }),
+    importarMarcacoes: (data = {}) => request('/api/izcloud/marcacoes/importar', {
+      method: 'POST',
+      body: data,
+    }),
+  },
 };

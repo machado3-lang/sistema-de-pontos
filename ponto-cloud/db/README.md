@@ -48,6 +48,9 @@ railway run env ADMIN_EMAIL=... ADMIN_PASSWORD=... npm run seed:admin
 - `horarios.config` e `parametros.config` são `jsonb` (mesma estrutura do frontend).
 - `configuracoes.config` (migration 015) guarda os parâmetros globais da conta
   (e-mail do AEJ, arredondamento das batidas e fechamento padrão da madrugada).
+- A migration 016 adiciona campos de integração com o iZCloud em `equipamentos`
+  (`device_id`, `idcloud_code`, `izcloud_push_url`, `izcloud_sync_at`,
+  `izcloud_sync_error`).
 - `horarios.parametro_id` vincula o horário ao parâmetro usado no cálculo (o funcionário herda pelo horário).
 - Todas as tabelas de domínio têm `empresa_id` para isolamento multiempresa.
 - `marcacoes.hora` é `time`; `marcacoes.data` é `date`.

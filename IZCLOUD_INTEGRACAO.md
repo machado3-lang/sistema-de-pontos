@@ -1,241 +1,192 @@
-# Integração Multicom Ponto ↔ IZCLOUD
+# Integração Multicom Ponto ↔ iZCloud (API v1)
 
-O backend do Multicom Ponto roda no **Railway** e não alcança REPs na rede local
-(`192.168.x.x`). O **IZCLOUD** faz a ponte: roda na rede do REP e expõe um
-**relay HTTP autenticado** que o Multicom Ponto consome.
+O backend do Multicom Ponto (`ponto-cloud`) consome a **API v1 server-to-server**
+do iZCloud para provisionar tenants, sincronizar cadastros e importar marcações
+dos REPs (iDClass) e iDFaces.
 
 ```
-┌──────────────┐     HTTPS      ┌──────────────┐     HTTP(S)     ┌─────────┐
-│  Multicom Ponto  │ ─────────────► │   IZCLOUD    │ ──────────────► │   REP   │
-│  (Railway)   │  POST /relay   │ (rede local) │  IP direto      │ iDClass │
-└──────────────┘                └──────────────┘                 └─────────┘
+┌──────────────────┐   HTTPS (token JWT curto)   ┌──────────────┐   rede local   ┌─────────┐
+│  Multicom Ponto  │ ───────────────────────────► │   iZCloud    │ ─────────────► │   REP   │
+│ (ponto-cloud)    │  /api/integracoes/v1/...     │  (Railway)   │  iDCloud/push  │ iDClass │
+└──────────────────┘                              └──────────────┘                │ iDFace  │
+                                                                                  └─────────┘
 ```
 
-O Multicom Ponto já está preparado: quando `IZCLOUD_URL` está definido, **todas** as
-chamadas de proxy (`/api/reps/proxy/*`) passam pelo relay. Sem a variável, ele
-conecta direto no IP do REP (modo usado em desenvolvimento/on-premises).
+O usuário final não acessa o iZCloud: o Multicom Ponto usa `client_id` +
+`client_secret` próprios da integração `multicom_ponto`.
+
+> O contrato completo da API v1 está no projeto do iZCloud:
+> `C:\Producao\iZCloud\docs\INTEGRACAO-API.md`.
 
 ---
 
-## Variáveis de ambiente (Multicom Ponto)
+## 1. Variáveis de ambiente (ponto-cloud / Railway)
 
 | Variável | Obrigatória | Descrição |
 |---|---|---|
-| `IZCLOUD_URL` | Sim, para usar o relay | URL base do IZCLOUD (ex.: `https://izcloud.seudominio.com`) |
-| `IZCLOUD_TOKEN` | Recomendada | Token Bearer que o IZCLOUD valida |
-| `REP_TIMEOUT_MS` | Não | Timeout padrão das requisições (padrão 15000) |
+| `IZCLOUD_URL` | Sim | URL base do iZCloud (ex.: `https://izcloud.exemplo.com`) |
+| `IZCLOUD_CLIENT_ID` | Sim | `client_id` da integração `multicom_ponto` |
+| `IZCLOUD_CLIENT_SECRET` | Sim | `client_secret` da integração (não é recuperável) |
+| `IZCLOUD_TIMEOUT_MS` | Não | Timeout das chamadas (padrão `15000`) |
+| `IZCLOUD_TOKEN` | Legado | Usado apenas pelo relay antigo `POST /relay` |
+| `REP_TIMEOUT_MS` | Não | Timeout do relay/direto legado (padrão `15000`) |
 
-`/api/health` mostra:
+**Nunca commite** `IZCLOUD_CLIENT_ID` / `IZCLOUD_CLIENT_SECRET`. Configure no
+Railway em **Variables** (ou no `.env` local, fora do Git).
 
-```json
-{ "rep_provider": "izcloud", "rep_relay": true }
-```
-
----
-
-## Contrato que o IZCLOUD precisa implementar
-
-### `POST /relay`
-
-Executa uma requisição HTTP/HTTPS contra o REP e devolve a resposta bruta.
-
-**Headers:**
-
-```
-Authorization: Bearer <IZCLOUD_TOKEN>
-Content-Type: application/json
-```
-
-**Corpo:**
-
-```json
-{
-  "host": "192.168.0.10",
-  "port": 443,
-  "protocol": "https",
-  "path": "/login.fcgi",
-  "method": "POST",
-  "headers": { "Content-Type": "application/json" },
-  "body": "{\"login\":\"admin\",\"password\":\"admin\"}",
-  "body_base64": null,
-  "timeout_ms": 15000
-}
-```
-
-| Campo | Tipo | Observação |
-|---|---|---|
-| `host` | string | IP/host do REP na rede local |
-| `port` | number | Porta (443/80 para iDClass, conforme o equipamento) |
-| `protocol` | `"http"` \| `"https"` | O Multicom Ponto tenta HTTPS e cai para HTTP |
-| `path` | string | Caminho FCGI, ex.: `/login.fcgi?session=...` |
-| `method` | string | Hoje sempre `POST` |
-| `headers` | object | Repassar ao REP |
-| `body` | string? | Corpo em texto (JSON do FCGI) |
-| `body_base64` | string? | Corpo binário (ex.: foto facial) |
-| `timeout_ms` | number? | Timeout sugerido |
-
-**Resposta (200):**
-
-```json
-{
-  "status": 200,
-  "headers": { "content-type": "application/json" },
-  "body": "{\"session\":\"abc123\"}",
-  "body_base64": null
-}
-```
-
-| Campo | Tipo | Observação |
-|---|---|---|
-| `status` | number | Status HTTP devolvido pelo REP |
-| `headers` | object | Headers devolvidos pelo REP |
-| `body` | string? | Corpo em texto |
-| `body_base64` | string? | Corpo binário (quando aplicável) |
-
-**Erros:** responder `4xx/5xx` com `{ "error": "..." }`. O Multicom Ponto propaga a
-mensagem para o frontend.
-
----
-
-## Exemplos de uso
-
-### 1. Login no iDClass
-
-```http
-POST /relay
-Authorization: Bearer <token>
-Content-Type: application/json
-
-{
-  "host": "192.168.0.10",
-  "port": 443,
-  "protocol": "https",
-  "path": "/login.fcgi",
-  "method": "POST",
-  "headers": { "Content-Type": "application/json" },
-  "body": "{\"login\":\"admin\",\"password\":\"admin\"}"
-}
-```
-
-Resposta esperada do REP (dentro de `body`):
-
-```json
-{ "session": "..." }
-```
-
-### 2. Listar usuários (PIS/1510)
-
-```json
-{
-  "path": "/load_users.fcgi?session=SESSAO",
-  "body": "{\"mode\":\"1510\"}"
-}
-```
-
-### 3. Baixar AFD
-
-```json
-{
-  "path": "/get_afd.fcgi?session=SESSAO",
-  "body": "{}"
-}
-```
-
----
-
-## Segurança recomendada no IZCLOUD
-
-1. **Exigir** `Authorization: Bearer` em todas as chamadas.
-2. Aceitar apenas `host` em faixas privadas (RFC1918) ou em uma allowlist de REPs.
-3. Limitar `timeout_ms` (ex.: 30 s) e o tamanho do corpo.
-4. Não registrar `password`/`senha` nos logs.
-5. Rodar atrás de HTTPS.
-6. Rate limit por token.
-
----
-
-## Como testar antes do IZCLOUD ficar pronto
-
-### Opção 1 — modo direto (backend local)
-
-Sem `IZCLOUD_URL`, o Multicom Ponto conecta direto no IP do REP. Funciona se o
-backend estiver na mesma rede (Docker local).
+Para criar/rotacionar a credencial use, no projeto do iZCloud:
 
 ```bash
-cd ponto-cloud
-npm start
+node criar_integracao.mjs https://SEU_HOST login_admin senha_admin
 ```
 
-### Opção 2 — relay de teste
+Para validar a credencial:
 
-Um relay mínimo em Node para validar o contrato:
-
-```js
-// relay-teste.mjs
-import http from 'http';
-import https from 'https';
-
-http.createServer(async (req, res) => {
-  if (req.method !== 'POST' || req.url !== '/relay') {
-    res.writeHead(404).end();
-    return;
-  }
-  let raw = '';
-  for await (const chunk of req) raw += chunk;
-  const p = JSON.parse(raw);
-
-  const mod = p.protocol === 'http' ? http : https;
-  const body = p.body_base64
-    ? Buffer.from(p.body_base64, 'base64')
-    : Buffer.from(p.body || '');
-
-  const r = mod.request({
-    hostname: p.host,
-    port: p.port,
-    path: p.path,
-    method: p.method || 'POST',
-    headers: { ...(p.headers || {}), 'Content-Length': body.length },
-    rejectUnauthorized: false,
-  }, (resp) => {
-    const chunks = [];
-    resp.on('data', (c) => chunks.push(c));
-    resp.on('end', () => {
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({
-        status: resp.statusCode,
-        headers: resp.headers,
-        body: Buffer.concat(chunks).toString('utf8'),
-      }));
-    });
-  });
-  r.on('error', (e) => {
-    res.writeHead(502, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ error: e.message }));
-  });
-  r.write(body);
-  r.end();
-}).listen(4100, () => console.log('relay de teste em :4100'));
+```bash
+IZCLOUD_URL=https://SEU_HOST \
+IZCLOUD_CLIENT_ID=... \
+IZCLOUD_CLIENT_SECRET=... \
+node test_integracao.mjs
 ```
 
-Depois, no Multicom Ponto:
-
-```
-IZCLOUD_URL=http://localhost:4100
-IZCLOUD_TOKEN=teste
-```
-
-> O relay de teste não tem autenticação/allowlist — use só localmente.
+`GET /api/health` do Multicom Ponto mostra `"izcloud_api": true` quando as três
+variáveis estão definidas.
 
 ---
 
-## Checklist para o IZCLOUD
+## 2. Como o Multicom Ponto usa a API
 
-- [ ] `POST /relay` com Bearer token
-- [ ] Suporte a `http` e `https`
-- [ ] Suporte a `body` e `body_base64`
-- [ ] Timeout configurável
-- [ ] Allowlist de IPs privados
-- [ ] Logs sem credenciais
-- [ ] HTTPS no endpoint público
-- [ ] Testado com iDClass 1510 (login, load_users, get_afd)
-- [ ] Testado com iDFace (users/load, face/upload)
+Cliente: `ponto-cloud/izcloud-client.js`
+- obtém token em `POST /api/integracoes/v1/token`;
+- mantém o JWT em cache em memória e renova perto de expirar ou em `401`;
+- expõe `provisionarEmpresa`, `listarEmpresas`, `consultarEmpresa`,
+  `upsertEmpregador`, `upsertFuncionario`, `upsertRep`,
+  `definirFuncionariosRep`, `upsertIdface`, `listarUsuariosIdface`,
+  `sincronizarIdface`, `listarMarcacoes` etc.
+
+Sincronização: `ponto-cloud/izcloud-sync.js`
+
+### Mapeamento
+
+| Multicom Ponto | iZCloud | `external_id` |
+|---|---|---|
+| Empresa raiz da conta (`empresas.id` do tenant) | tenant (`external_tenant_id`) | id da empresa raiz |
+| Cada empresa (`empresas`) | empregador | `empresas.id` |
+| Funcionário (`funcionarios`, ativo) | funcionário | `funcionarios.id` |
+| Equipamento iDClass (`equipamentos`) | REP | `equipamentos.id` |
+| Equipamento iDFace (`equipamentos`) | iDFace | `equipamentos.id` |
+| Funcionários ativos da empresa | vínculo funcionário ↔ REP (`equip_pessoa`) | ids dos funcionários |
+
+- O tenant do iZCloud é provisionado de forma **idempotente** usando o id da
+  empresa raiz da conta como `external_tenant_id`.
+- Cada empresa local vira um **empregador** dentro desse tenant; funcionários e
+  equipamentos enviam `external_empregador_id = empresa_id`.
+- iDClass: `serial = num_serie` (obrigatório numérico), `ip`, `porta`,
+  `passcode = senha` (descriptografada), `rep_type = portaria` (`1510`/`671`),
+  `modo = rep_empurra` (tipo_conexao `idcloud`) ou `nuvem_puxa` (`ip_direto`).
+- iDFace: `serial = num_serie`, `device_id` (campo `Device ID (iDFace)`),
+  `idcloud_code` (opcional), `portaria` (`671`/`595`); a URL de push devolvida
+  pelo iZCloud é gravada em `equipamentos.izcloud_push_url`.
+- O vínculo funcionário ↔ REP é atualizado a cada sync de funcionário/equipamento
+  com todos os funcionários ativos da empresa do equipamento.
+
+### Sincronização automática
+
+Os cadastros disparam sincronização best-effort (falha de iZCloud não bloqueia
+o salvamento local; o erro fica em log e, no caso de equipamento, em
+`equipamentos.izcloud_sync_error`):
+- criar/atualizar **empresa** → provisiona tenant + upsert empregador;
+- criar/atualizar **funcionário** → upsert funcionário + vínculos dos REPs;
+- criar/atualizar **equipamento** → upsert REP/iDFace + vínculos.
+
+Migration `ponto-cloud/db/migrations/016_izcloud_integracao.sql` adiciona em
+`equipamentos`: `device_id`, `idcloud_code`, `izcloud_push_url`,
+`izcloud_sync_at`, `izcloud_sync_error`.
+
+### Endpoints do Multicom Ponto
+
+Todos exigem sessão web (`authWeb`); escrita bloqueada para perfil `consulta`.
+
+```text
+GET  /api/izcloud/status
+     → { configurado, url_definida, client_id_definido, client_secret_definido }
+
+POST /api/izcloud/testar
+     → valida credencial/token listando os tenants da integração
+
+POST /api/izcloud/sync
+     → sincroniza todas as empresas, funcionários e equipamentos da conta
+       (backfill / correção manual)
+
+POST /api/izcloud/marcacoes/importar
+     { "data_inicio": "2026-12-01", "data_fim": "2026-12-31", "limite": 1000 }
+     → lê marcações unificadas (iDClass + iDFace) e importa em `marcacoes`
+       (deduplicação por equipamento/NSR e vínculo do funcionário por CPF/PIS)
+```
+
+Esses controles também aparecem em **Configurações → Integração iZCloud (API v1)**.
+
+---
+
+## 3. Marcações
+
+`GET /api/integracoes/v1/empresas/:externalTenantId/marcacoes?desde=&ate=&limite=`
+devolve itens unificados:
+
+```json
+{
+  "origem": "idclass",
+  "tipo_equipamento": "idclass",
+  "equipamento_external_id": "uuid-do-equipamento",
+  "equipamento_nome": "REP Portaria",
+  "documento": "12345678901",
+  "nsr": 38558,
+  "data_hora": "2026-12-20T08:40:00.000Z",
+  "tipo_registro": "3",
+  "linha": "0000385583..."
+}
+```
+
+- A importação usa `data_hora` para extrair `data` e `hora` e grava com
+  `ON CONFLICT DO NOTHING` (não duplica NSR já existente do mesmo equipamento).
+- Use `data_inicio`/`data_fim` como cursor incremental.
+
+---
+
+## 4. Testes e validação
+
+```bash
+# Offline (não precisa de rede/credenciais)
+cd ponto-cloud
+npm run test:izcloud
+
+# Online (precisa das variáveis reais)
+IZCLOUD_URL=... IZCLOUD_CLIENT_ID=... IZCLOUD_CLIENT_SECRET=... \
+  node C:\Producao\iZCloud\test_integracao.mjs
+```
+
+`test:izcloud` cobre cache/renovação de token, caminhos e payloads dos endpoints.
+
+---
+
+## 5. Relay antigo (`POST /relay`)
+
+`ponto-cloud/rep-relay.js` ainda mantém o modo antigo:
+- com `IZCLOUD_URL` definido, envia `POST {IZCLOUD_URL}/relay` com Bearer
+  `IZCLOUD_TOKEN`;
+- sem `IZCLOUD_URL`, conecta direto no IP do REP.
+
+O relay antigo é legado e não substitui a API v1. O fluxo novo de cadastros e
+marcações usa `izcloud-client.js` com `client_id`/`client_secret`.
+
+---
+
+## 6. Pendências / próximos passos
+
+- [ ] Configurar `IZCLOUD_URL`, `IZCLOUD_CLIENT_ID` e `IZCLOUD_CLIENT_SECRET`
+      no Railway e rodar `test_integracao.mjs` para validar a credencial.
+- [ ] Rodar `npm run migrate` no Railway para aplicar a migration 016.
+- [ ] Testar o sync real com os equipamentos/arquivos de `teste-idface/`.
+- [ ] Expor download de AFD bruto pela API v1 e webhooks de novas marcações
+      (evolução no iZCloud).
+- [ ] Avaliar credencial por empresa/filial e escopos mais finos.

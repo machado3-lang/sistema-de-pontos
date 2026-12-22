@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Settings, Save, RotateCcw, Mail, Clock, Timer } from 'lucide-react';
+import { Settings, Save, RotateCcw, Mail, Clock, Timer, Cloud, RefreshCw, Download } from 'lucide-react';
+import { api } from './api';
 import {
   CONFIGURACOES_PADRAO,
   carregarConfiguracoes,
@@ -13,6 +14,12 @@ export default function ConfiguracoesTab() {
   const [salvando, setSalvando] = useState(false);
   const [mensagem, setMensagem] = useState('');
   const [erro, setErro] = useState('');
+  const [izStatus, setIzStatus] = useState(null);
+  const [izMensagem, setIzMensagem] = useState('');
+  const [izErro, setIzErro] = useState('');
+  const [izOcupado, setIzOcupado] = useState('');
+  const [izInicio, setIzInicio] = useState('');
+  const [izFim, setIzFim] = useState('');
 
   useEffect(() => {
     let ativo = true;
@@ -26,8 +33,57 @@ export default function ConfiguracoesTab() {
         if (ativo) setCarregando(false);
       }
     })();
+    api.izcloud.status()
+      .then((st) => { if (ativo) setIzStatus(st); })
+      .catch(() => {});
     return () => { ativo = false; };
   }, []);
+
+  const executarIz = async (chave, fn) => {
+    setIzOcupado(chave);
+    setIzErro('');
+    setIzMensagem('');
+    try {
+      await fn();
+    } catch (e) {
+      setIzErro(e.message || 'Falha na integração iZCloud.');
+    } finally {
+      setIzOcupado('');
+    }
+  };
+
+  const handleIzTestar = () => executarIz('testar', async () => {
+    const r = await api.izcloud.testar();
+    setIzMensagem(`Conexão com iZCloud OK — ${r.empresas || 0} empresa(s)/tenant(s) visível(is).`);
+  });
+
+  const handleIzSync = () => executarIz('sync', async () => {
+    const r = await api.izcloud.sync();
+    if (!r.configurado) {
+      setIzErro(r.erro || 'Integração iZCloud não configurada no servidor.');
+      return;
+    }
+    const s = r.sincronizados || {};
+    const resumo = `${s.empresas || 0} empresa(s), ${s.funcionarios || 0} funcionário(s), ${s.equipamentos || 0} equipamento(s).`;
+    if (r.erros?.length) {
+      setIzMensagem(`Sincronização parcial: ${resumo} ${r.erros.length} erro(s).`);
+      setIzErro(r.erros.slice(0, 5).map((e) => `${e.tipo} ${e.id}: ${e.erro}`).join(' · '));
+    } else {
+      setIzMensagem(`Cadastros sincronizados: ${resumo}`);
+    }
+  });
+
+  const handleIzImportar = () => executarIz('importar', async () => {
+    const r = await api.izcloud.importarMarcacoes({
+      ...(izInicio ? { data_inicio: izInicio } : {}),
+      ...(izFim ? { data_fim: izFim } : {}),
+    });
+    if (!r.ok) {
+      setIzErro(r.erro || 'Não foi possível importar as marcações.');
+      return;
+    }
+    setIzMensagem(`Marcações do iZCloud: ${r.encontradas} encontrada(s), ${r.importadas} importada(s), ${r.ignoradas} já existente(s)/ignorada(s).`);
+  });
 
   const atualizar = (chave, valor) => {
     setConfig((prev) => ({ ...prev, [chave]: valor }));
@@ -188,6 +244,86 @@ export default function ConfiguracoesTab() {
             style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
           >
             <Save size={15} /> {salvando ? 'Salvando...' : 'Salvar Configurações'}
+          </button>
+        </div>
+      </div>
+
+      <div className="glass-card" style={{ padding: '1.5rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem', flexWrap: 'wrap' }}>
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.25rem' }}>
+              <Cloud size={20} />
+              <h3 style={{ fontWeight: 600, margin: 0 }}>Integração iZCloud (API v1)</h3>
+            </div>
+            <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', margin: 0 }}>
+              Sincroniza empresas, funcionários e equipamentos com o iZCloud e importa as marcações dos REPs/iDFaces.
+            </p>
+          </div>
+          <div>
+            {izStatus ? (
+              <span
+                className={`badge ${izStatus.configurado ? 'success' : 'warning'}`}
+                style={{ fontSize: '0.75rem' }}
+              >
+                {izStatus.configurado ? 'Configurado' : 'Não configurado'}
+              </span>
+            ) : (
+              <span className="badge" style={{ fontSize: '0.75rem' }}>Verificando...</span>
+            )}
+          </div>
+        </div>
+
+        {izStatus && !izStatus.configurado && (
+          <div style={{ marginTop: '1rem', padding: '0.75rem', borderRadius: '8px', background: 'rgba(251,191,36,0.08)', border: '1px solid rgba(251,191,36,0.25)', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+            Configure no servidor (<code>ponto-cloud</code>) as variáveis de ambiente:
+            <strong> IZCLOUD_URL</strong>, <strong>IZCLOUD_CLIENT_ID</strong> e <strong>IZCLOUD_CLIENT_SECRET</strong>.
+            Nunca grave essas credenciais no repositório.
+          </div>
+        )}
+
+        {izErro && (
+          <div style={{ marginTop: '1rem', padding: '0.6rem 0.75rem', borderRadius: '8px', background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.25)', color: 'var(--danger)', fontSize: '0.82rem' }}>
+            {izErro}
+          </div>
+        )}
+        {izMensagem && (
+          <div style={{ marginTop: '1rem', padding: '0.6rem 0.75rem', borderRadius: '8px', background: 'rgba(34,197,94,0.08)', border: '1px solid rgba(34,197,94,0.25)', color: 'var(--success)', fontSize: '0.82rem' }}>
+            {izMensagem}
+          </div>
+        )}
+
+        <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'flex-end', flexWrap: 'wrap', marginTop: '1.25rem' }}>
+          <button
+            className="btn-primary"
+            onClick={handleIzTestar}
+            disabled={Boolean(izOcupado)}
+            style={{ display: 'flex', alignItems: 'center', gap: '6px', background: 'transparent', border: '1px solid var(--glass-border)', color: 'var(--text-primary)', boxShadow: 'none' }}
+          >
+            <RefreshCw size={15} /> {izOcupado === 'testar' ? 'Testando...' : 'Testar conexão'}
+          </button>
+          <button
+            className="btn-primary"
+            onClick={handleIzSync}
+            disabled={Boolean(izOcupado)}
+            style={{ display: 'flex', alignItems: 'center', gap: '6px', background: 'transparent', border: '1px solid var(--glass-border)', color: 'var(--text-primary)', boxShadow: 'none' }}
+          >
+            <RefreshCw size={15} /> {izOcupado === 'sync' ? 'Sincronizando...' : 'Sincronizar cadastros'}
+          </button>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+            <span>Desde (opcional)</span>
+            <input type="date" className="form-input" value={izInicio} onChange={(e) => setIzInicio(e.target.value)} style={{ padding: '0.35rem 0.5rem', fontSize: '0.8rem' }} />
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+            <span>Até (opcional)</span>
+            <input type="date" className="form-input" value={izFim} onChange={(e) => setIzFim(e.target.value)} style={{ padding: '0.35rem 0.5rem', fontSize: '0.8rem' }} />
+          </div>
+          <button
+            className="btn-primary"
+            onClick={handleIzImportar}
+            disabled={Boolean(izOcupado)}
+            style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
+          >
+            <Download size={15} /> {izOcupado === 'importar' ? 'Importando...' : 'Importar marcações'}
           </button>
         </div>
       </div>

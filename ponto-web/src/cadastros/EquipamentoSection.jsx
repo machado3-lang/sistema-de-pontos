@@ -208,6 +208,18 @@ function EquipamentoForm({ form, setForm, editandoId, setSubTab, resetForm, hand
               <input type="text" className="form-input" value={form.num_serie} onChange={e => setForm(prev => ({ ...prev, num_serie: e.target.value }))} placeholder="Serial do equipamento" />
             </div>
           </div>
+          {ehIFace && (
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem', marginTop: '1rem' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                <label style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Device ID (iDFace)</label>
+                <input type="text" className="form-input" value={form.device_id || ''} onChange={e => setForm(prev => ({ ...prev, device_id: e.target.value }))} placeholder="Identificador do dispositivo no iDFace" />
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                <label style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Código iDCloud (opcional)</label>
+                <input type="text" className="form-input" value={form.idcloud_code || ''} onChange={e => setForm(prev => ({ ...prev, idcloud_code: e.target.value }))} placeholder="Código iDCloud do aparelho" />
+              </div>
+            </div>
+          )}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '1.5rem', marginTop: '1rem' }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
               <label style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Empresa Vinculada</label>
@@ -797,7 +809,8 @@ export default function EquipamentoSection({ subTab, setSubTab, empresas = [], f
     nome: '', modelo: 'iDClass', num_serie: '', localizacao: '', ativo: true,
     tipo_conexao: 'idcloud', cloud_url: '', api_key: '',
     ip: '', porta: '443', usuario: 'admin', senha: 'admin',
-    observacoes: '', cloud_rep_id: '', empresa_id: '', portaria: 'auto'
+    observacoes: '', cloud_rep_id: '', empresa_id: '', portaria: 'auto',
+    device_id: '', idcloud_code: ''
   };
 
   const [form, setForm] = useState({ ...equipPadrao });
@@ -1728,7 +1741,9 @@ export default function EquipamentoSection({ subTab, setSubTab, empresas = [], f
       observacoes: equip.observacoes || '',
       cloud_rep_id: equip.cloud_rep_id || '',
       empresa_id: equip.empresa_id || '',
-      portaria: equip.portaria || 'auto'
+      portaria: equip.portaria || 'auto',
+      device_id: equip.device_id || '',
+      idcloud_code: equip.idcloud_code || ''
     });
     setTestRes(null);
     setCloudRepId(equip.cloud_rep_id || null);

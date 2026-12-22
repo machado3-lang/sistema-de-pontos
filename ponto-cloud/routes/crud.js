@@ -9,6 +9,14 @@ import { authWeb, hashSenha, somenteDigitos } from '../auth.js';
 import { registrar } from '../auditoria.js';
 import { criptografar, descriptografar } from '../secret-box.js';
 import { periodoFechadoParaData, periodoFechadoNoIntervalo } from './periodos.js';
+import * as izcloud from '../izcloud-client.js';
+import {
+  syncEmpresa,
+  syncFuncionario,
+  syncEquipamento,
+  sincronizarCadastros,
+  importarMarcacoes as importarMarcacoesIzcloud,
+} from '../izcloud-sync.js';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -215,6 +223,8 @@ function simpleCrud({
   beforeCreate,
   beforeUpdate,
   afterRead,
+  afterCreate,
+  afterUpdate,
   allowCreate = true,
   allowUpdate = true,
   allowDelete = true,
@@ -284,8 +294,10 @@ function simpleCrud({
           data.empresa_id = sv;
         }
         const { rows } = await insertRow(table, data);
-        registrar(req, { acao: 'criar', entidade: table, entidadeId: rows[0]?.id, detalhes: data });
-        res.status(201).json(ler(rows[0]));
+        const criado = ler(rows[0]);
+        registrar(req, { acao: 'criar', entidade: table, entidadeId: criado?.id, detalhes: data });
+        if (afterCreate) await afterCreate(criado, req);
+        res.status(201).json(criado);
       } catch (e) {
         tratarErro(res, e, `${table}.create`);
       }
@@ -304,7 +316,9 @@ function simpleCrud({
         });
         if (!rows[0]) return res.status(404).json({ error: 'Registro não encontrado' });
         registrar(req, { acao: 'atualizar', entidade: table, entidadeId: req.params.id, detalhes: data });
-        res.json(ler(rows[0]));
+        const atualizado = ler(rows[0]);
+        if (afterUpdate) await afterUpdate(atualizado, req);
+        res.json(atualizado);
       } catch (e) {
         tratarErro(res, e, `${table}.update`);
       }
@@ -490,6 +504,7 @@ function funcionariosRouter() {
         `SELECT ${select} ${joins} WHERE f.id = $1 AND ${EMPRESAS_DO_TENANT('f.empresa_id', 2)}`,
         [rows[0].id, empresa]
       );
+      if (full[0]) await syncFuncionario(full[0].id, empresa);
       res.status(201).json(full[0]);
     } catch (e) {
       tratarErro(res, e, 'funcionarios.create');
@@ -531,6 +546,7 @@ function funcionariosRouter() {
       if (!rows[0]) return res.status(404).json({ error: 'Funcionário não encontrado' });
 
       registrar(req, { acao: 'atualizar', entidade: 'funcionarios', entidadeId: req.params.id, detalhes: data });
+      await syncFuncionario(rows[0].id, empresa);
       const { rows: full } = await query(
         `SELECT ${select} ${joins} WHERE f.id = $1 AND ${EMPRESAS_DO_TENANT('f.empresa_id', 2)}`,
         [rows[0].id, empresa]
@@ -1620,6 +1636,12 @@ export function createCadastrosRouter() {
         ? { ...data, cpf_cnpj: somenteDigitos(data.cpf_cnpj) }
         : data
     ),
+    afterCreate: async (row, req) => {
+      await syncEmpresa(row.id, req.usuario?.empresa_id);
+    },
+    afterUpdate: async (row, req) => {
+      await syncEmpresa(row.id, req.usuario?.empresa_id);
+    },
   }));
 
   // Remove uma empresa filha (nunca a raiz da conta).
@@ -1670,6 +1692,47 @@ export function createCadastrosRouter() {
     orderBy: 'nome ASC',
   }));
   router.use('/configuracoes', configuracoesRouter());
+
+  // Integração iZCloud API v1 (status, teste, sincronização e marcações).
+  router.get('/izcloud/status', (req, res) => {
+    res.json(izcloud.statusConfiguracao());
+  });
+
+  router.post('/izcloud/testar', async (req, res) => {
+    try {
+      const empresas = await izcloud.listarEmpresas();
+      res.json({ ok: true, configurado: true, empresas: Array.isArray(empresas) ? empresas.length : 0 });
+    } catch (e) {
+      res.status(e.status || 502).json({ ok: false, error: e.message });
+    }
+  });
+
+  router.post('/izcloud/sync', async (req, res) => {
+    const raiz = empresaId(req, res);
+    if (!raiz) return;
+    try {
+      res.json(await sincronizarCadastros(raiz));
+    } catch (e) {
+      tratarErro(res, e, 'izcloud.sync');
+    }
+  });
+
+  router.post('/izcloud/marcacoes/importar', async (req, res) => {
+    const raiz = empresaId(req, res);
+    if (!raiz) return;
+    try {
+      const b = req.body || {};
+      res.json(await importarMarcacoesIzcloud({
+        raizId: raiz,
+        desde: b.data_inicio || b.desde || null,
+        ate: b.data_fim || b.ate || null,
+        limite: b.limite || 1000,
+      }));
+    } catch (e) {
+      tratarErro(res, e, 'izcloud.marcacoes.importar');
+    }
+  });
+
   router.use('/feriados', feriadosRouter());
   router.use('/justificativa-tipos', simpleCrud({
     table: 'justificativa_tipos',
@@ -1694,7 +1757,7 @@ export function createCadastrosRouter() {
     columns: [
       'nome', 'modelo', 'num_serie', 'localizacao', 'tipo_conexao', 'ip',
       'porta', 'usuario', 'senha', 'cloud_url', 'api_key', 'cloud_rep_id',
-      'observacoes', 'portaria', 'ativo', 'empresa_id',
+      'observacoes', 'portaria', 'ativo', 'empresa_id', 'device_id', 'idcloud_code',
     ],
     orderBy: 'nome ASC',
     // Equipamentos da conta: raiz + empresas filhas.
@@ -1723,6 +1786,12 @@ export function createCadastrosRouter() {
       senha: descriptografar(row.senha),
       api_key: descriptografar(row.api_key),
     }),
+    afterCreate: async (row, req) => {
+      await syncEquipamento(row.id, req.usuario?.empresa_id, { equipamento: row });
+    },
+    afterUpdate: async (row, req) => {
+      await syncEquipamento(row.id, req.usuario?.empresa_id, { equipamento: row });
+    },
   }));
 
   // Rotas mais específicas primeiro para evitar conflito de prefixo.

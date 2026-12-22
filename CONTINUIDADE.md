@@ -1407,3 +1407,42 @@ Conforme EC 141/2026 e Portaria MTE 2.041/2026 (art. 4º e art. 11, §§ 1º, 4�
 - **Apuração/Espelho**: dias de DSR (descanso ou débito) passam a aparecer nas
   linhas para exibir `DSR Cons./DSR Deb.` e o desconto em feriado.
 - Testes: 149 checks OK e build OK.
+
+---
+
+## 43. Integração iZCloud API v1 (22/12/2026)
+
+- **Cliente server-to-server (`ponto-cloud/izcloud-client.js`)**:
+  - token JWT curto em cache por 2h, renovação automática em 401;
+  - envs `IZCLOUD_URL`, `IZCLOUD_CLIENT_ID`, `IZCLOUD_CLIENT_SECRET`,
+    `IZCLOUD_TIMEOUT_MS` (nunca commitadas);
+  - funções: `provisionarEmpresa`, `listarEmpresas`, `consultarEmpresa`,
+    `upsertEmpregador`, `upsertFuncionario`, `upsertRep`,
+    `definirFuncionariosRep`, `upsertIdface`, `listarUsuariosIdface`,
+    `sincronizarIdface`, `listarMarcacoes`, etc.
+- **Sincronização (`ponto-cloud/izcloud-sync.js`)**:
+  - empresa raiz da conta → tenant iZCloud (`external_tenant_id`);
+  - cada empresa local → empregador (`external_id = empresas.id`);
+  - funcionário → funcionário; equipamento → REP iDClass ou iDFace;
+  - vínculo funcionário ↔ REP = todos os funcionários ativos da empresa;
+  - ganchos best-effort no CRUD de empresa, funcionário e equipamento;
+  - migration `016_izcloud_integracao.sql` adiciona em `equipamentos`:
+    `device_id`, `idcloud_code`, `izcloud_push_url`, `izcloud_sync_at`,
+    `izcloud_sync_error`.
+- **Endpoints novos no Multicom Ponto**:
+  - `GET /api/izcloud/status`;
+  - `POST /api/izcloud/testar`;
+  - `POST /api/izcloud/sync` (backfill de cadastros);
+  - `POST /api/izcloud/marcacoes/importar` (lê marcações unificadas e importa
+    em `marcacoes`, com deduplicação por equipamento/NSR e vínculo por CPF/PIS).
+- **Frontend**:
+  - Configurações → **Integração iZCloud (API v1)** com status, testar conexão,
+    sincronizar cadastros e importar marcações por período;
+  - cadastro de equipamento iDFace ganhou campos `Device ID` e `Código iDCloud`.
+- **Health**: `/api/health` passou a expor `izcloud_api: true/false`.
+- **Documentação**: `IZCLOUD_INTEGRACAO.md` reescrito para a API v1.
+- **Testes**: `npm run test:izcloud` (12 checks offline de token/cache/paths)
+  passando; `test:engine` 149 checks e build OK.
+- **Pendente**: configurar as credenciais no Railway, rodar
+  `test_integracao.mjs`, aplicar a migration 016 e testar o sync real com
+  `teste-idface/`.

@@ -9,7 +9,8 @@
     "dev": "node --watch server.js",
     "migrate": "node db/migrate.js",
     "seed:admin": "node db/seed-admin.js",
-    "test:api": "node scripts/test-api.mjs"
+    "test:api": "node scripts/test-api.mjs",
+    "test:izcloud": "node scripts/test-izcloud-client.mjs"
   },
   "dependencies": {
     "cors": "^2.8.5",

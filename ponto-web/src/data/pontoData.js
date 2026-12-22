@@ -399,7 +399,7 @@ export function feriadosParaFuncionario(feriados = [], funcionario = {}, horario
 const CAMPOS_EQUIPAMENTO = [
   'nome', 'modelo', 'num_serie', 'localizacao', 'tipo_conexao', 'ip', 'porta',
   'usuario', 'senha', 'cloud_url', 'api_key', 'cloud_rep_id', 'observacoes',
-  'portaria', 'ativo', 'empresa_id',
+  'portaria', 'ativo', 'empresa_id', 'device_id', 'idcloud_code',
 ];
 
 export function equipamentoParaBanco(equipamento) {

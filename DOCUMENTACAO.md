@@ -104,6 +104,8 @@ npm run dev          # porta 3100
 - `API_TOKEN` — token das rotas `/api/reps/*` e `/api/push/*`
 - `ADMIN_USER` / `ADMIN_PASSWORD` — login admin legado (`/api/admin/login`)
 - `MOBILE_TOKEN_SECRET` — assinatura dos tokens mobile
+- `IZCLOUD_URL` / `IZCLOUD_CLIENT_ID` / `IZCLOUD_CLIENT_SECRET` — integração iZCloud API v1 (nunca commitar)
+- `IZCLOUD_TIMEOUT_MS` — timeout das chamadas ao iZCloud (padrão 15000)
 - `CORS_ORIGINS` — origens permitidas
 
 ### Endpoints PostgreSQL (novos)
@@ -137,6 +139,15 @@ Histórico de horários: `GET/PUT /api/funcionarios/:id/hist-horarios`.
 Jornada por exceção (horário eventual do dia):
 `GET/POST /api/jornada-excecoes`, `PUT/DELETE /api/jornada-excecoes/:id`,
 `DELETE /api/jornada-excecoes?funcionario_id=...&data=...`.
+
+Configurações globais da conta: `GET/PUT /api/configuracoes`
+(e-mail do AEJ, arredondamento das batidas e fechamento padrão da madrugada).
+
+Integração iZCloud API v1:
+- `GET /api/izcloud/status` — status da configuração;
+- `POST /api/izcloud/testar` — valida token/listando tenants;
+- `POST /api/izcloud/sync` — sincroniza empresas, funcionários e equipamentos;
+- `POST /api/izcloud/marcacoes/importar` — importa marcações por período.
 
 #### Usuários (somente `admin`)
 | Método | Rota | Descrição |
