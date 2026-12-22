@@ -119,6 +119,10 @@ function gerarLinhasFunc(doc, func, marcacoes, horarios, dataInicio, dataFim, co
       separarNoturno: params?.horas_extras?.separar_noturno !== false,
       agruparPorPercentual: params?.horas_extras?.agrupar_por_percentual !== false,
       horasNoturnas: l.horasNoturnas,
+      noturnoNormalMin: l.noturnoNormalMin || 0,
+      noturnoExtraReduzidoMin: l.noturnoExtraReduzidoMin || 0,
+      noturnoTotalMin: l.noturnoTotalMin ?? l.horasNoturnas ?? 0,
+      noturnoModoExibicao: params?.noturno?.modo_exibicao || 'separado',
       noturnoPorTipoDia: l.noturnoPorTipoDia || {},
       adicionalNoturno: l.adicionalNoturno,
       toleranciaAplicada: l.toleranciaMin,
@@ -143,6 +147,9 @@ function gerarLinhasFunc(doc, func, marcacoes, horarios, dataInicio, dataFim, co
     agruparPorPercentual: params?.horas_extras?.agrupar_por_percentual !== false,
     totalFalta: resultado.totais.totalFalta,
     totalNot: resultado.totais.totalNot,
+    totalNoturnoNormal: resultado.totais.totalNoturnoNormal || 0,
+    totalNoturnoExtra: resultado.totais.totalNoturnoExtra || 0,
+    noturnoModoExibicao: params?.noturno?.modo_exibicao || 'separado',
     noturnoPorTipoDia: resultado.totais.noturnoPorTipoDia || {},
     totalDSR: resultado.totais.totalDSR,
     totalDSRDescanso: resultado.totais.totalDSRDescanso,
@@ -341,6 +348,8 @@ export default function RelatoriosTab({ usuario }) {
         acc.totalTrab += t.totalTrab; acc.totalEsp += t.totalEsp;
         acc.totalHE += t.totalHE; acc.totalFalta += t.totalFalta;
         acc.totalNot += t.totalNot;
+        acc.totalNoturnoNormal += t.totalNoturnoNormal || 0;
+        acc.totalNoturnoExtra += t.totalNoturnoExtra || 0;
         acc.totalExtraDiurno += t.totalExtraDiurno || 0;
         acc.totalExtraNoturno += t.totalExtraNoturno || 0;
         for (const [tipo, dados] of Object.entries(t.noturnoPorTipoDia || {})) {
@@ -356,7 +365,7 @@ export default function RelatoriosTab({ usuario }) {
           acc._pct.set(g.pct, atual);
         }
         return acc;
-      }, { totalTrab: 0, totalEsp: 0, totalHE: 0, totalFalta: 0, totalNot: 0, totalExtraDiurno: 0, totalExtraNoturno: 0, _pct: new Map(), _not: {} });
+      }, { totalTrab: 0, totalEsp: 0, totalHE: 0, totalFalta: 0, totalNot: 0, totalNoturnoNormal: 0, totalNoturnoExtra: 0, totalExtraDiurno: 0, totalExtraNoturno: 0, _pct: new Map(), _not: {} });
       const extrasPorPercentual = [...agg._pct.values()].filter(g => g.minutos > 0).sort((a, b) => a.pct - b.pct);
       const noturnoPorTipoDia = agg._not;
       delete agg._pct;
@@ -366,6 +375,7 @@ export default function RelatoriosTab({ usuario }) {
         ...agg,
         extrasPorPercentual,
         noturnoPorTipoDia,
+        noturnoModoExibicao: todos.some(t => t.noturnoModoExibicao === 'separado') ? 'separado' : 'total',
         separarNoturno: todos.every(t => t.separarNoturno !== false),
         agruparPorPercentual: todos.some(t => t.agruparPorPercentual !== false),
         saldo: agg.totalTrab - agg.totalEsp,
@@ -802,7 +812,14 @@ export default function RelatoriosTab({ usuario }) {
         return base;
       }
       case 'falta': return l.debitoMin > 0 ? formatMinutos(l.debitoMin) : (l.descartado ? 'FALTA' : '—');
-      case 'noturno': return l.horasNoturnas > 0 ? `${formatMinutos(l.horasNoturnas)} (${l.adicionalNoturno}%)` : '—';
+      case 'noturno': {
+        const total = l.noturnoTotalMin ?? l.horasNoturnas ?? 0;
+        if (!(total > 0)) return '—';
+        if (l.noturnoModoExibicao === 'separado') {
+          return `${formatMinutos(total)} (N ${formatMinutos(l.noturnoNormalMin || 0)} · E ${formatMinutos(l.noturnoExtraReduzidoMin || 0)}) (${l.adicionalNoturno}%)`;
+        }
+        return `${formatMinutos(total)} (${l.adicionalNoturno}%)`;
+      }
       case 'dsr': {
         const valor = l.dsrDescansoMin || l.dsrMin;
         return valor > 0 ? formatMinutos(valor) : '—';
@@ -998,6 +1015,9 @@ export default function RelatoriosTab({ usuario }) {
           <span style={{ color: 'var(--danger)' }}>Faltas: {formatMinutos(dadosFunc.totalFalta)}</span>
           <span style={{ color: 'var(--accent-primary)' }}>
             Noturno: {formatMinutos(dadosFunc.totalNot)}
+            {dadosFunc.noturnoModoExibicao === 'separado' && (
+              <> (Normais {formatMinutos(dadosFunc.totalNoturnoNormal || 0)} · Extras {formatMinutos(dadosFunc.totalNoturnoExtra || 0)})</>
+            )}
             {(() => {
               const labels = { dias_uteis: 'Úteis', sabados: 'Sáb', domingos: 'Dom', feriados: 'Fer' };
               const partes = Object.entries(dadosFunc.noturnoPorTipoDia || {})

@@ -241,6 +241,7 @@ const periodoNoturno = E.calcularPeriodo({
 const linhaNoturna = periodoNoturno.linhas.find((l) => l.data === '2026-10-26');
 check('noturno trabalhado 420', linhaNoturna.trabalhadoMin === 420, linhaNoturna.trabalhadoMin);
 check('noturno reduzido 480', Math.round(linhaNoturna.noturnoMin) === 480, linhaNoturna.noturnoMin);
+check('noturno normal e total', linhaNoturna.noturnoNormalMin === 480 && linhaNoturna.noturnoExtraReduzidoMin === 0 && linhaNoturna.noturnoTotalMin === 480, { n: linhaNoturna.noturnoNormalMin, e: linhaNoturna.noturnoExtraReduzidoMin, t: linhaNoturna.noturnoTotalMin });
 
 const paramsJanelaLonga = { clt_art58: { janela_minutos: 600 } };
 const diaExtraNoturno = E.calcularDia({
@@ -248,6 +249,7 @@ const diaExtraNoturno = E.calcularDia({
   marcacoes: [{ hora: '08:00' }, { hora: '12:00' }, { hora: '13:00' }, { hora: '23:00' }],
 });
 check('extra diurna e noturna separadas', diaExtraNoturno.extraMin === 360 && diaExtraNoturno.extraNoturnoMin === 60 && diaExtraNoturno.extraDiurnoMin === 300, { total: diaExtraNoturno.extraMin, d: diaExtraNoturno.extraDiurnoMin, n: diaExtraNoturno.extraNoturnoMin });
+check('noturno no extra reduzido separado', diaExtraNoturno.noturnoNormalMin === 0 && diaExtraNoturno.noturnoExtraReduzidoMin === 69 && diaExtraNoturno.noturnoTotalMin === 69, { n: diaExtraNoturno.noturnoNormalMin, e: diaExtraNoturno.noturnoExtraReduzidoMin, t: diaExtraNoturno.noturnoTotalMin });
 
 const paramsNoturnoExtra = { geral: { fechamento_horas: 7 } };
 const periodoNoturnoExtra = E.calcularPeriodo({
@@ -257,6 +259,7 @@ const periodoNoturnoExtra = E.calcularPeriodo({
 });
 const linhaNoturnaExtra = periodoNoturnoExtra.linhas[0];
 check('extra apos janela noturna e diurna', linhaNoturnaExtra.extraMin === 60 && linhaNoturnaExtra.extraNoturnoMin === 0 && linhaNoturnaExtra.extraDiurnoMin === 60, { total: linhaNoturnaExtra.extraMin, d: linhaNoturnaExtra.extraDiurnoMin, n: linhaNoturnaExtra.extraNoturnoMin });
+check('noturno normal sem extra noturno', linhaNoturnaExtra.noturnoNormalMin === 480 && linhaNoturnaExtra.noturnoExtraReduzidoMin === 0 && linhaNoturnaExtra.noturnoTotalMin === 480, { n: linhaNoturnaExtra.noturnoNormalMin, e: linhaNoturnaExtra.noturnoExtraReduzidoMin, t: linhaNoturnaExtra.noturnoTotalMin });
 
 const diaDiaUtilPct100 = E.calcularDia({
   data: '2026-10-30', funcionario: {}, horario, params,

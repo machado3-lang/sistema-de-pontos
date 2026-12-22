@@ -1209,3 +1209,27 @@ Conforme EC 141/2026 e Portaria MTE 2.041/2026 (art. 4º e art. 11, §§ 1º, 4�
   - todos os 21 exemplos dos PDFs do Secullum (Art. 58 e exemplos de cálculo)
     viraram testes automatizados.
 - Testes do motor: 118 checks OK e build OK.
+
+---
+
+## 36. Etapa 2 — Adicional noturno (22/12/2026)
+
+- Motor:
+  - novos campos por linha: `noturnoNormalMin` (horas noturnas normais,
+    reduzidas), `noturnoExtraReduzidoMin` (horas noturnas em extra, reduzidas)
+    e `noturnoTotalMin` (soma normais + extras, reduzidas);
+  - mantidos `noturnoMin` (reduzido total), `noturnoRelogioMin`,
+    `noturnoPorTipoDia`, `extraNoturnoMin` (extra noturno em relógio);
+  - totais do período ganharam `totalNoturnoNormal` e `totalNoturnoExtra`.
+- Parâmetros → Adicional Noturno:
+  - toggle **Ativar adicional noturno** (`noturno.ativo`);
+  - toggle **Aplicar hora reduzida** (`noturno.hora_reduzida_ativa`);
+  - campo **Exibição das horas noturnas** (`noturno.modo_exibicao`):
+    `separado` (normais + extra; padrão) ou `total` (somente total);
+  - percentual, hora reduzida (min/seg), início e fim seguem iguais.
+- Apuração e Espelho:
+  - coluna Noturno mostra o total e, no modo separado, a quebra
+    `N normais · E extras`;
+  - card de Adicional Noturno e rodapé do Espelho mostram normal, extra e total
+    conforme o modo.
+- Testes: 121 checks OK e build OK.

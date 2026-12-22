@@ -48,6 +48,8 @@ export const DEFAULT_PARAMS = {
     hora_reduzida_seg: 30,
     inicio: '22:00',
     fim: '05:00',
+    // 'separado' = normais + extras (mostra total também); 'total' = só total.
+    modo_exibicao: 'separado',
   },
   horas_extras: {
     // 'simples' (uma política por tipo de dia) ou 'avancado' (faixas ordenadas).

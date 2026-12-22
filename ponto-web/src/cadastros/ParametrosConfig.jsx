@@ -53,11 +53,14 @@ const CONFIG_PADRAO = {
     trabalha_feriado: false,
   },
   noturno: {
+    ativo: true,
     percentual_adicional: 20,
+    hora_reduzida_ativa: true,
     hora_reduzida_min: 52,
     hora_reduzida_seg: 30,
     inicio: '22:00',
     fim: '05:00',
+    modo_exibicao: 'separado',
   },
   horas_extras: {
     dias_uteis: { faixa1_limite: 120, faixa1_pct: 50, faixa2_pct: 100 },
@@ -104,11 +107,14 @@ const SECOES = [
     descricao: 'Configuração do adicional noturno — hora reduzida de 52min30s entre 22h e 5h.',
     icone: <Moon size={18} />,
     campos: [
+      { chave: 'ativo', label: 'Ativar adicional noturno', tipo: 'toggle', ajuda: 'Turno Noturno sempre aplica o adicional; nos demais tipos este toggle liga/desliga a janela noturna.' },
       { chave: 'percentual_adicional', label: '% Adicional Noturno', tipo: 'percent', min: 0, max: 100, sufixo: '%' },
+      { chave: 'hora_reduzida_ativa', label: 'Aplicar hora reduzida', tipo: 'toggle', ajuda: 'Usa o fator de hora reduzida (52:30 por padrão). No Turno Noturno o toggle do horário pode sobrescrever.' },
       { chave: 'hora_reduzida_min', label: 'Hora Reduzida (minutos)', tipo: 'number', min: 30, max: 60, sufixo: 'min' },
       { chave: 'hora_reduzida_seg', label: 'Hora Reduzida (segundos)', tipo: 'number', min: 0, max: 59, sufixo: 'seg' },
       { chave: 'inicio', label: 'Início Período Noturno', tipo: 'time' },
       { chave: 'fim', label: 'Fim Período Noturno', tipo: 'time' },
+      { chave: 'modo_exibicao', label: 'Exibição das horas noturnas', tipo: 'select', opcoes: [['separado', 'Normais + Extra (separado)'], ['total', 'Somente total (normais + extras)']] },
     ],
   },
   {

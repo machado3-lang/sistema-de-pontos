@@ -13,7 +13,7 @@ import {
 function getPadrao() {
   return {
     geral: { trabalha_feriado: false },
-    noturno: { percentual_adicional: 20, hora_reduzida_min: 52, hora_reduzida_seg: 30, inicio: '22:00', fim: '05:00' },
+    noturno: { ativo: true, percentual_adicional: 20, hora_reduzida_ativa: true, hora_reduzida_min: 52, hora_reduzida_seg: 30, inicio: '22:00', fim: '05:00', modo_exibicao: 'separado' },
     horas_extras: {
       dias_uteis: { faixa1_limite: 120, faixa1_pct: 50, faixa2_pct: 100 },
       sabados: { faixa1_limite: 120, faixa1_pct: 50, faixa2_pct: 100 },

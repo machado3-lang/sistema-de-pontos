@@ -242,6 +242,10 @@ export default function ApuracaoTab({ usuario }) {
           separarNoturno: params?.horas_extras?.separar_noturno !== false,
           agruparPorPercentual: params?.horas_extras?.agrupar_por_percentual !== false,
           horasNoturnas: l.horasNoturnas,
+          noturnoNormalMin: l.noturnoNormalMin || 0,
+          noturnoExtraReduzidoMin: l.noturnoExtraReduzidoMin || 0,
+          noturnoTotalMin: l.noturnoTotalMin ?? l.horasNoturnas ?? 0,
+          noturnoModoExibicao: params?.noturno?.modo_exibicao || 'separado',
           noturnoPorTipoDia: l.noturnoPorTipoDia || {},
           adicionalNoturno: l.adicionalNoturno,
           toleranciaAplicada: l.toleranciaMin,
@@ -335,7 +339,12 @@ export default function ApuracaoTab({ usuario }) {
           extrasPorPercentual: info.extrasPorPercentual || [],
           separarNoturno: info.separarNoturno !== false,
           agruparPorPercentual: info.agruparPorPercentual !== false,
-          horasNoturnas: info.horasNoturnas, noturnoPorTipoDia: info.noturnoPorTipoDia || {},
+          horasNoturnas: info.horasNoturnas,
+          noturnoNormalMin: info.noturnoNormalMin || 0,
+          noturnoExtraReduzidoMin: info.noturnoExtraReduzidoMin || 0,
+          noturnoTotalMin: info.noturnoTotalMin ?? info.horasNoturnas ?? 0,
+          noturnoModoExibicao: info.noturnoModoExibicao || 'separado',
+          noturnoPorTipoDia: info.noturnoPorTipoDia || {},
           adicionalNoturno: info.adicionalNoturno,
           toleranciaAplicada: info.toleranciaAplicada,
         });
@@ -631,7 +640,14 @@ export default function ApuracaoTab({ usuario }) {
                         <td>{formatMinutos(previsto)}</td>
                         <td style={{ color: p.valido ? 'var(--success)' : 'var(--danger)' }}>{formatMinutos(trabalhado)}</td>
                         <td>{formatMinutos(normais)}</td>
-                        <td>{formatMinutos(p.horasNoturnas || 0)}</td>
+                        <td>
+                          {formatMinutos(p.noturnoTotalMin ?? p.horasNoturnas ?? 0)}
+                          {p.noturnoModoExibicao === 'separado' && (p.horasNoturnas || 0) > 0 && (
+                            <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
+                              N {formatMinutos(p.noturnoNormalMin || 0)} · E {formatMinutos(p.noturnoExtraReduzidoMin || 0)}
+                            </div>
+                          )}
+                        </td>
                         <td style={{ color: atraso > 0 ? 'var(--danger)' : 'var(--text-muted)' }}>{formatMinutos(atraso)}</td>
                         <td style={{ color: (p.extraMin || 0) > 0 ? 'var(--warning)' : 'var(--text-muted)' }}>
                           {formatMinutos(p.extraMin || 0)}
@@ -869,7 +885,12 @@ export default function ApuracaoTab({ usuario }) {
                     <div style={{ background: 'rgba(99,102,241,0.1)', border: '1px solid rgba(99,102,241,0.3)', padding: '0.75rem', borderRadius: '8px' }}>
                       <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Adicional Noturno</div>
                       <div style={{ fontSize: '1.1rem', fontWeight: 'bold', color: 'var(--accent-primary)' }}>{formatMinutos(selectedPendencia.horasNoturnas)}</div>
-                      <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>{selectedPendencia.adicionalNoturno}% s/ {formatMinutos(selectedPendencia.horasNoturnas)}</div>
+                      <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>{selectedPendencia.adicionalNoturno}% s/ {formatMinutos(selectedPendencia.noturnoTotalMin ?? selectedPendencia.horasNoturnas)}</div>
+                      {selectedPendencia.noturnoModoExibicao === 'separado' && (
+                        <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
+                          Normais {formatMinutos(selectedPendencia.noturnoNormalMin || 0)} · Extras {formatMinutos(selectedPendencia.noturnoExtraReduzidoMin || 0)}
+                        </div>
+                      )}
                       {(() => {
                         const labels = { dias_uteis: 'Úteis', sabados: 'Sáb', domingos: 'Dom', feriados: 'Fer' };
                         const partes = Object.entries(selectedPendencia.noturnoPorTipoDia || {})

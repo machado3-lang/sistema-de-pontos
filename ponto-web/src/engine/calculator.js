@@ -282,6 +282,17 @@ export function calcularDia({
       noturnoMin: Math.round((f.noturnoMin || 0) * proporcaoExtra),
     }))
     .filter((f) => f.minutos > 0);
+
+  // Noturno: normais × extras × total (em minutos reduzidos e em relógio).
+  const noturnoFator = noturno.fator || 1;
+  const noturnoExtraRelogioMin = Math.max(0, Math.min(
+    noturno.relogioMin,
+    (extras.extraNoturnoMin || 0) * proporcaoExtra
+  ));
+  const noturnoNormalRelogioMin = Math.max(0, noturno.relogioMin - noturnoExtraRelogioMin);
+  const noturnoNormalMin = noturnoNormalRelogioMin * noturnoFator;
+  const noturnoExtraReduzidoMin = noturnoExtraRelogioMin * noturnoFator;
+  const noturnoTotalMin = noturnoNormalMin + noturnoExtraReduzidoMin;
   const atrasoFinalMin = descartado
     ? 0
     : Math.max(0, faltas.atrasoMin - just.abonoFaltaMin);
@@ -371,6 +382,11 @@ export function calcularDia({
 
     noturnoMin: noturno.reduzidoMin,
     noturnoRelogioMin: noturno.relogioMin,
+    noturnoNormalMin: Math.round(noturnoNormalMin),
+    noturnoExtraReduzidoMin: Math.round(noturnoExtraReduzidoMin),
+    noturnoTotalMin: Math.round(noturnoTotalMin),
+    noturnoNormalRelogioMin,
+    noturnoExtraRelogioMin,
     noturnoPorTipoDia,
     adicionalNoturno: noturno.adicionalPct,
     horasNoturnas: Math.round(noturno.reduzidoMin),
@@ -559,6 +575,8 @@ export function resumirLinhas(linhas = [], banco = null) {
     totalFalta: 0,
     totalFaltaJustificada: 0,
     totalNoturno: 0,
+    totalNoturnoNormal: 0,
+    totalNoturnoExtra: 0,
     totalNoturnoRelogio: 0,
     totalDSR: 0,
     totalDSRDescanso: 0,
@@ -590,6 +608,8 @@ export function resumirLinhas(linhas = [], banco = null) {
     t.totalFalta += l.faltaMin || 0;
     t.totalFaltaJustificada += l.faltaJustificadaMin || 0;
     t.totalNoturno += l.noturnoMin || 0;
+    t.totalNoturnoNormal += l.noturnoNormalMin || 0;
+    t.totalNoturnoExtra += l.noturnoExtraReduzidoMin || 0;
     t.totalNoturnoRelogio += l.noturnoRelogioMin || 0;
     t.totalDSR += l.dsrMin || 0;
     t.totalDSRDescanso += l.dsrDescansoMin || 0;
