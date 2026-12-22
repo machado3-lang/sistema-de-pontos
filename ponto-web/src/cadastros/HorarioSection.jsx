@@ -149,10 +149,23 @@ function HorarioForm({
               </label>
               {dia.ativo && (
                 <>
-                  <input type="time" className="form-input" value={dia.carga_diaria} onChange={e => setHorForm(prev => ({ ...prev, dias: { ...prev.dias, [d.key]: { ...prev.dias[d.key], carga_diaria: e.target.value } } }))} style={{ width: '100px', padding: '0.3rem 0.5rem', fontSize: '0.8rem', opacity: showPerPeriodo ? 0.4 : 1 }} readOnly={showPerPeriodo} />
+                  <input
+                    type="time"
+                    className="form-input"
+                    value={showPerPeriodo
+                      ? formatMinutos((dia.periodos || []).reduce((acc, p) => acc + (p.entrada && p.saida ? calcMinutos(p.saida) - calcMinutos(p.entrada) : 0), 0))
+                      : dia.carga_diaria}
+                    onChange={e => setHorForm(prev => ({ ...prev, dias: { ...prev.dias, [d.key]: { ...prev.dias[d.key], carga_diaria: e.target.value } } }))}
+                    style={{ width: '100px', padding: '0.3rem 0.5rem', fontSize: '0.8rem', opacity: showPerPeriodo ? 0.4 : 1 }}
+                    readOnly={showPerPeriodo}
+                  />
                   {showPerPeriodo && (
                     <>
-                      <button onClick={() => toggleCompDia(d.key)} style={{ background: dia.comp ? 'rgba(34,197,94,0.15)' : 'none', border: `1px solid ${dia.comp ? 'var(--success)' : 'var(--glass-border)'}`, borderRadius: 'var(--radius-md)', color: dia.comp ? 'var(--success)' : 'var(--text-muted)', cursor: 'pointer', padding: '0.3rem 0.5rem', fontSize: '0.75rem' }}>
+                      <button
+                        onClick={() => toggleCompDia(d.key)}
+                        title="Fixo: valida pelas batidas/horários. Flex: compensação diária pela carga total do dia."
+                        style={{ background: dia.comp ? 'rgba(34,197,94,0.15)' : 'none', border: `1px solid ${dia.comp ? 'var(--success)' : 'var(--glass-border)'}`, borderRadius: 'var(--radius-md)', color: dia.comp ? 'var(--success)' : 'var(--text-muted)', cursor: 'pointer', padding: '0.3rem 0.5rem', fontSize: '0.75rem' }}
+                      >
                         {dia.comp ? 'Flex.' : 'Fixo'}
                       </button>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap', flex: 1 }}>
@@ -170,7 +183,7 @@ function HorarioForm({
                           <Plus size={12} /> Período
                         </button>
                       </div>
-                      <span style={{ fontSize: '0.8rem', fontWeight: 600, color: dia.comp ? 'var(--success)' : 'var(--text-primary)', minWidth: '60px', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                      <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', minWidth: '60px', textAlign: 'right', whiteSpace: 'nowrap' }}>
                         {formatMinutos(dia.periodos.reduce((acc, p) => acc + (p.entrada && p.saida ? calcMinutos(p.saida) - calcMinutos(p.entrada) : 0), 0))}
                       </span>
                     </>
@@ -229,13 +242,26 @@ function HorarioForm({
             </label>
             {dia.tipo === 'Trabalho' ? (
               <>
-                <input type="time" className="form-input" value={dia.carga_diaria} onChange={e => updateDiaEscala(idx, 'carga_diaria', e.target.value)} style={{ width: '90px', padding: '0.25rem 0.4rem', fontSize: '0.8rem', opacity: dia.modo_periodos ? 0.4 : 1 }} readOnly={dia.modo_periodos} />
+                <input
+                  type="time"
+                  className="form-input"
+                  value={dia.modo_periodos
+                    ? formatMinutos((dia.periodos || []).reduce((acc, p) => acc + (p.entrada && p.saida ? calcMinutos(p.saida) - calcMinutos(p.entrada) : 0), 0))
+                    : dia.carga_diaria}
+                  onChange={e => updateDiaEscala(idx, 'carga_diaria', e.target.value)}
+                  style={{ width: '90px', padding: '0.25rem 0.4rem', fontSize: '0.8rem', opacity: dia.modo_periodos ? 0.4 : 1 }}
+                  readOnly={dia.modo_periodos}
+                />
                 <button onClick={() => toggleModoPeriodosEscala(idx)} style={{ background: dia.modo_periodos ? 'rgba(99,102,241,0.15)' : 'none', border: `1px solid ${dia.modo_periodos ? 'var(--accent-primary)' : 'var(--glass-border)'}`, borderRadius: 'var(--radius-md)', color: dia.modo_periodos ? 'var(--accent-primary)' : 'var(--text-muted)', cursor: 'pointer', padding: '0.25rem 0.5rem', fontSize: '0.75rem', whiteSpace: 'nowrap' }}>
                   {dia.modo_periodos ? 'Per.' : 'Carga'}
                 </button>
                 {dia.modo_periodos && (
                   <>
-                    <button onClick={() => toggleCompEscala(idx)} style={{ background: dia.comp ? 'rgba(34,197,94,0.15)' : 'none', border: `1px solid ${dia.comp ? 'var(--success)' : 'var(--glass-border)'}`, borderRadius: 'var(--radius-md)', color: dia.comp ? 'var(--success)' : 'var(--text-muted)', cursor: 'pointer', padding: '0.25rem 0.5rem', fontSize: '0.75rem', whiteSpace: 'nowrap' }}>
+                    <button
+                      onClick={() => toggleCompEscala(idx)}
+                      title="Fixo: valida pelas batidas/horários. Flex: compensação diária pela carga total do dia."
+                      style={{ background: dia.comp ? 'rgba(34,197,94,0.15)' : 'none', border: `1px solid ${dia.comp ? 'var(--success)' : 'var(--glass-border)'}`, borderRadius: 'var(--radius-md)', color: dia.comp ? 'var(--success)' : 'var(--text-muted)', cursor: 'pointer', padding: '0.25rem 0.5rem', fontSize: '0.75rem', whiteSpace: 'nowrap' }}
+                    >
                       {dia.comp ? 'Flex.' : 'Fixo'}
                     </button>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', flexWrap: 'wrap', flex: 1 }}>
@@ -285,13 +311,42 @@ function HorarioForm({
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', padding: '0.75rem', background: 'var(--bg-secondary)', borderRadius: 'var(--radius-md)', border: '1px solid var(--glass-border)' }}>
           <strong style={{ fontSize: '0.9rem', minWidth: '100px' }}>Dia Eventual</strong>
-          <input type="time" className="form-input" value={dia.carga_diaria} onChange={e => setHorForm(prev => ({ ...prev, eventual: { ...prev.eventual, carga_diaria: e.target.value } }))} style={{ width: '100px', padding: '0.3rem 0.5rem', fontSize: '0.8rem', opacity: dia.modo_periodos ? 0.4 : 1 }} readOnly={dia.modo_periodos} />
-          <button onClick={() => setHorForm(prev => ({ ...prev, eventual: { ...prev.eventual, modo_periodos: !prev.eventual.modo_periodos } }))} style={{ background: dia.modo_periodos ? 'rgba(99,102,241,0.15)' : 'none', border: `1px solid ${dia.modo_periodos ? 'var(--accent-primary)' : 'var(--glass-border)'}`, borderRadius: 'var(--radius-md)', color: dia.modo_periodos ? 'var(--accent-primary)' : 'var(--text-muted)', cursor: 'pointer', padding: '0.25rem 0.5rem', fontSize: '0.75rem', whiteSpace: 'nowrap' }}>
+          <input
+            type="time"
+            className="form-input"
+            value={dia.modo_periodos
+              ? formatMinutos((dia.periodos || []).reduce((acc, p) => acc + (p.entrada && p.saida ? calcMinutos(p.saida) - calcMinutos(p.entrada) : 0), 0))
+              : dia.carga_diaria}
+            onChange={e => setHorForm(prev => ({ ...prev, eventual: { ...prev.eventual, carga_diaria: e.target.value } }))}
+            style={{ width: '100px', padding: '0.3rem 0.5rem', fontSize: '0.8rem', opacity: dia.modo_periodos ? 0.4 : 1 }}
+            readOnly={dia.modo_periodos}
+          />
+          <button onClick={() => setHorForm(prev => {
+            const ev = prev.eventual;
+            if (ev.modo_periodos) {
+              const soma = (ev.periodos || []).reduce((acc, p) => acc + (p.entrada && p.saida ? calcMinutos(p.saida) - calcMinutos(p.entrada) : 0), 0);
+              return {
+                ...prev,
+                eventual: {
+                  ...ev,
+                  modo_periodos: false,
+                  carga_diaria: (!ev.carga_diaria || ev.carga_diaria === '00:00') && soma > 0
+                    ? formatMinutos(soma)
+                    : ev.carga_diaria,
+                },
+              };
+            }
+            return { ...prev, eventual: { ...ev, modo_periodos: true } };
+          })} style={{ background: dia.modo_periodos ? 'rgba(99,102,241,0.15)' : 'none', border: `1px solid ${dia.modo_periodos ? 'var(--accent-primary)' : 'var(--glass-border)'}`, borderRadius: 'var(--radius-md)', color: dia.modo_periodos ? 'var(--accent-primary)' : 'var(--text-muted)', cursor: 'pointer', padding: '0.25rem 0.5rem', fontSize: '0.75rem', whiteSpace: 'nowrap' }}>
             {dia.modo_periodos ? 'Per.' : 'Carga'}
           </button>
           {dia.modo_periodos && (
             <>
-              <button onClick={() => setHorForm(prev => ({ ...prev, eventual: { ...prev.eventual, comp: !prev.eventual.comp } }))} style={{ background: dia.comp ? 'rgba(34,197,94,0.15)' : 'none', border: `1px solid ${dia.comp ? 'var(--success)' : 'var(--glass-border)'}`, borderRadius: 'var(--radius-md)', color: dia.comp ? 'var(--success)' : 'var(--text-muted)', cursor: 'pointer', padding: '0.25rem 0.5rem', fontSize: '0.75rem', whiteSpace: 'nowrap' }}>
+              <button
+                onClick={() => setHorForm(prev => ({ ...prev, eventual: { ...prev.eventual, comp: !prev.eventual.comp } }))}
+                title="Fixo: valida pelas batidas/horários. Flex: compensação diária pela carga total do dia."
+                style={{ background: dia.comp ? 'rgba(34,197,94,0.15)' : 'none', border: `1px solid ${dia.comp ? 'var(--success)' : 'var(--glass-border)'}`, borderRadius: 'var(--radius-md)', color: dia.comp ? 'var(--success)' : 'var(--text-muted)', cursor: 'pointer', padding: '0.25rem 0.5rem', fontSize: '0.75rem', whiteSpace: 'nowrap' }}
+              >
                 {dia.comp ? 'Flex.' : 'Fixo'}
               </button>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', flexWrap: 'wrap', flex: 1 }}>
@@ -402,7 +457,18 @@ function HorarioForm({
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                 <label style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Compensação Semanal</label>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', height: '100%', paddingTop: '0.25rem' }}>
-                  <button onClick={() => setHorForm(prev => ({ ...prev, compensacao_semanal: !prev.compensacao_semanal }))} style={{
+                  <button onClick={() => setHorForm(prev => {
+                    const ativar = !prev.compensacao_semanal;
+                    const dias = ativar
+                      ? Object.fromEntries(Object.entries(prev.dias).map(([k, v]) => {
+                        const soma = (v.periodos || []).reduce((acc, p) => acc + (p.entrada && p.saida ? calcMinutos(p.saida) - calcMinutos(p.entrada) : 0), 0);
+                        const cargaAtual = v.carga_diaria;
+                        const carga = (!cargaAtual || cargaAtual === '00:00') && soma > 0 ? formatMinutos(soma) : cargaAtual;
+                        return [k, { ...v, carga_diaria: carga }];
+                      }))
+                      : prev.dias;
+                    return { ...prev, compensacao_semanal: ativar, dias };
+                  })} style={{
                     width: '44px', height: '24px', borderRadius: '12px', border: 'none', cursor: 'pointer', position: 'relative',
                     background: horForm.compensacao_semanal ? 'var(--success)' : 'var(--glass-border)', transition: 'background 0.2s'
                   }}>
@@ -601,6 +667,14 @@ export default function HorarioSection({ horarios, setHorarios, subTab, setSubTa
     });
   };
 
+  const toggleCompEscala = (idx) => {
+    setHorForm(prev => {
+      const novos = [...prev.dias_escala];
+      novos[idx] = { ...novos[idx], comp: !novos[idx].comp };
+      return { ...prev, dias_escala: novos };
+    });
+  };
+
   const updateDiaEscala = (idx, campo, valor) => {
     setHorForm(prev => {
       const novos = [...prev.dias_escala];
@@ -638,15 +712,19 @@ export default function HorarioSection({ horarios, setHorarios, subTab, setSubTa
   const toggleModoPeriodosEscala = (idx) => {
     setHorForm(prev => {
       const novos = [...prev.dias_escala];
-      novos[idx] = { ...novos[idx], modo_periodos: !novos[idx].modo_periodos };
-      return { ...prev, dias_escala: novos };
-    });
-  };
-
-  const toggleCompEscala = (idx) => {
-    setHorForm(prev => {
-      const novos = [...prev.dias_escala];
-      novos[idx] = { ...novos[idx], comp: !novos[idx].comp };
+      const atual = novos[idx];
+      if (atual.modo_periodos) {
+        const soma = (atual.periodos || []).reduce((acc, p) => acc + (p.entrada && p.saida ? calcMinutos(p.saida) - calcMinutos(p.entrada) : 0), 0);
+        novos[idx] = {
+          ...atual,
+          modo_periodos: false,
+          carga_diaria: (!atual.carga_diaria || atual.carga_diaria === '00:00') && soma > 0
+            ? formatMinutos(soma)
+            : atual.carga_diaria,
+        };
+      } else {
+        novos[idx] = { ...atual, modo_periodos: true };
+      }
       return { ...prev, dias_escala: novos };
     });
   };

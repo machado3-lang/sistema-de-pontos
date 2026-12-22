@@ -48,6 +48,40 @@ const diaTol15 = E.calcularDia({
 });
 check('atraso 15 min gera falta 15', diaTol15.faltaMin === 15, diaTol15.faltaMin);
 
+// Exemplos oficiais do Secullum (Art. 58 CLT + Súmula 366/TST)
+const todosOsDias = (periodos) => Object.fromEntries(
+  ['seg', 'ter', 'qua', 'qui', 'sex', 'sab', 'dom'].map((k) => [k, { ativo: true, periodos }])
+);
+const horarioSec1 = { id: 31, tipo: 'Fixa', ativo: true, dias: todosOsDias([{ entrada: '08:00', saida: '11:00' }, { entrada: '13:00', saida: '18:00' }]) };
+const horarioSec2 = { id: 32, tipo: 'Fixa', ativo: true, dias: todosOsDias([{ entrada: '08:00', saida: '12:00' }, { entrada: '13:00', saida: '17:00' }]) };
+const exemplosArt58 = [
+  ['Sec1 Ex1', horarioSec1, ['07:55', '11:05', '12:55', '18:05'], 20, 0],
+  ['Sec1 Ex2', horarioSec1, ['07:55', '11:05', '13:00', '18:00'], 0, 0],
+  ['Sec1 Ex3', horarioSec1, ['07:52', '11:02', '13:09', '18:05'], 15, 9],
+  ['Sec1 Ex4', horarioSec1, ['07:56', '10:57', '13:04', '18:02'], 0, 0],
+  ['Sec1 Ex5', horarioSec1, ['07:30', '10:57'], 30, 300],
+  ['Sec1 Ex6', horarioSec1, ['07:56', '11:04', '20:00', '22:00'], 120, 300],
+  ['Sec1 Ex7', horarioSec1, ['06:00', '10:56', '13:03', '17:56'], 120, 11],
+  ['Sec1 Ex8', horarioSec1, ['07:54', '11:01', '12:59', '17:59'], 6, 0],
+  ['Sec2 07/08', horarioSec2, ['07:55', '12:05', '13:00', '17:00'], 0, 0],
+  ['Sec2 08/08', horarioSec2, ['07:55', '12:05', '13:00', '17:05'], 15, 0],
+  ['Sec2 09/08', horarioSec2, ['07:50', '12:00', '13:00', '17:00'], 10, 0],
+  ['Sec2 10/08', horarioSec2, ['07:55', '12:05', '13:00', '17:01'], 11, 0],
+  ['Sec2 11/08', horarioSec2, ['07:58', '12:05', '12:59', '17:02'], 0, 0],
+  ['Sec2 12/08', horarioSec2, ['07:51', '12:02', '13:09', '17:00'], 11, 9],
+  ['Sec2 13/08', horarioSec2, ['07:51', '11:59', '13:09', '17:00'], 9, 9],
+  ['Sec2 14/08', horarioSec2, ['07:52', '11:58', '13:09', '17:05'], 13, 11],
+  ['Sec2 15/08', horarioSec2, ['08:04', '11:54'], 0, 246],
+  ['Sec2 16/08', horarioSec2, ['08:03', '11:57', '13:03', '17:05'], 0, 0],
+  ['Sec2 17/08', horarioSec2, ['08:03', '11:57', '13:03', '17:06', '19:00', '19:04'], 10, 0],
+  ['Sec2 18/08', horarioSec2, ['08:04', '18:06'], 366, 240],
+  ['Sec2 19/08', horarioSec2, ['06:30', '11:51', '13:02', '18:10'], 160, 11],
+];
+for (const [nome, h, batidas, expExtra, expFalta] of exemplosArt58) {
+  const r = E.calcularDia({ data: '2026-10-30', funcionario: {}, horario: h, params: {}, marcacoes: batidas.map(hora => ({ hora })) });
+  check(nome, r.extraMin === expExtra && r.faltaMin === expFalta, { extra: r.extraMin, falta: r.faltaMin });
+}
+
 const diaFalta = E.calcularDia({
   data: '2026-10-30', funcionario: {}, horario, params, marcacoes: [],
 });
@@ -302,6 +336,87 @@ const periodoViradaImpar = E.calcularPeriodo({
 });
 const linhaViradaImpar = periodoViradaImpar.linhas[0];
 check('virada por batida impar puxa dia seguinte', linhaViradaImpar.extraMin === 480 && linhaViradaImpar.noturnoPorTipoDia.sabados.relogioMin === 60, { extra: linhaViradaImpar.extraMin, not: linhaViradaImpar.noturnoPorTipoDia });
+
+const horarioFixaStale = {
+  ...horario,
+  dias: { ...dias, sex: { ativo: true, carga_diaria: '06:00', periodos: [{ entrada: '08:00', saida: '12:00' }, { entrada: '13:00', saida: '17:00' }] } },
+};
+const diaFixaStale = E.calcularDia({ data: '2026-10-30', funcionario: {}, horario: horarioFixaStale, params, marcacoes: [] });
+check('fixa usa periodos e ignora carga diaria antiga', diaFixaStale.previstoMin === 480, diaFixaStale.previstoMin);
+
+const horarioCompensacao = {
+  ...horario,
+  compensacao_semanal: true,
+  dias: { ...dias, sex: { ativo: true, carga_diaria: '07:00', periodos: [{ entrada: '08:00', saida: '12:00' }, { entrada: '13:00', saida: '17:00' }] } },
+};
+const diaCompensacao = E.calcularDia({ data: '2026-10-30', funcionario: {}, horario: horarioCompensacao, params, marcacoes: [] });
+check('compensacao semanal usa carga diaria', diaCompensacao.previstoMin === 420, diaCompensacao.previstoMin);
+
+const horarioEscalaPeriodos = {
+  id: 10, tipo: 'Escala Flexível', ativo: true, data_inicio_escala: '2026-10-26',
+  dias_escala: [{ nome: 'Dia 1', tipo: 'Trabalho', carga_diaria: '06:00', modo_periodos: true, periodos: [{ entrada: '08:00', saida: '12:00' }] }],
+};
+const diaEscalaPeriodos = E.calcularDia({ data: '2026-10-26', funcionario: {}, horario: horarioEscalaPeriodos, params, marcacoes: [] });
+check('escala flexivel modo periodos usa soma dos periodos', diaEscalaPeriodos.previstoMin === 240, diaEscalaPeriodos.previstoMin);
+
+const horarioEscalaCarga = {
+  ...horarioEscalaPeriodos,
+  dias_escala: [{ nome: 'Dia 1', tipo: 'Trabalho', carga_diaria: '06:00', modo_periodos: false, periodos: [{ entrada: '08:00', saida: '12:00' }] }],
+};
+const diaEscalaCarga = E.calcularDia({ data: '2026-10-26', funcionario: {}, horario: horarioEscalaCarga, params, marcacoes: [] });
+check('escala flexivel modo carga usa carga diaria', diaEscalaCarga.previstoMin === 360, diaEscalaCarga.previstoMin);
+
+const horarioEventualPeriodos = {
+  id: 11, tipo: 'Eventual', ativo: true,
+  eventual: { carga_diaria: '08:00', modo_periodos: true, periodos: [{ entrada: '08:00', saida: '12:00' }] },
+};
+const diaEventualPeriodos = E.calcularDia({ data: '2026-10-26', funcionario: {}, horario: horarioEventualPeriodos, params, marcacoes: [] });
+check('eventual modo periodos usa soma dos periodos', diaEventualPeriodos.previstoMin === 240, diaEventualPeriodos.previstoMin);
+
+const horarioEventualCarga = {
+  ...horarioEventualPeriodos,
+  eventual: { carga_diaria: '06:00', modo_periodos: false, periodos: [{ entrada: '08:00', saida: '12:00' }] },
+};
+const diaEventualCarga = E.calcularDia({ data: '2026-10-26', funcionario: {}, horario: horarioEventualCarga, params, marcacoes: [] });
+check('eventual modo carga usa carga diaria', diaEventualCarga.previstoMin === 360, diaEventualCarga.previstoMin);
+
+const diaTurnoReduzido = E.calcularDia({
+  data: '2026-10-26', funcionario: {}, horario: { ...horarioNoturno, hora_reduzida: true }, params,
+  marcacoes: [{ hora: '22:00' }, { hora: '05:00', __minutosAbs: 1740 }],
+});
+const diaTurnoSemReducao = E.calcularDia({
+  data: '2026-10-26', funcionario: {}, horario: { ...horarioNoturno, hora_reduzida: false }, params,
+  marcacoes: [{ hora: '22:00' }, { hora: '05:00', __minutosAbs: 1740 }],
+});
+check('turno noturno hora reduzida ativa', Math.round(diaTurnoReduzido.noturnoMin) === 480, diaTurnoReduzido.noturnoMin);
+check('turno noturno hora reduzida desativada', Math.round(diaTurnoSemReducao.noturnoMin) === 420, diaTurnoSemReducao.noturnoMin);
+
+const horarioDiaFlex = {
+  ...horario,
+  dias: { ...dias, sex: { ativo: true, comp: true, periodos: [{ entrada: '08:00', saida: '12:00' }, { entrada: '13:00', saida: '17:00' }] } },
+};
+const diaFixoDeslocado = E.calcularDia({
+  data: '2026-10-30', funcionario: {}, horario,
+  marcacoes: [{ hora: '09:00' }, { hora: '12:00' }, { hora: '13:00' }, { hora: '18:00' }],
+});
+check('dia fixo gera falta e extra fora do horario', diaFixoDeslocado.faltaMin === 60 && diaFixoDeslocado.extraMin === 60, { falta: diaFixoDeslocado.faltaMin, extra: diaFixoDeslocado.extraMin });
+const diaFlexDeslocado = E.calcularDia({
+  data: '2026-10-30', funcionario: {}, horario: horarioDiaFlex,
+  marcacoes: [{ hora: '09:00' }, { hora: '12:00' }, { hora: '13:00' }, { hora: '18:00' }],
+});
+check('dia flex compensa pela carga total', diaFlexDeslocado.compensado === true && diaFlexDeslocado.faltaMin === 0 && diaFlexDeslocado.extraMin === 0, { compensado: diaFlexDeslocado.compensado, falta: diaFlexDeslocado.faltaMin, extra: diaFlexDeslocado.extraMin });
+
+const diaFlexTol8 = E.calcularDia({
+  data: '2026-10-30', funcionario: {}, horario: horarioDiaFlex,
+  marcacoes: [{ hora: '08:00' }, { hora: '12:00' }, { hora: '13:00' }, { hora: '17:08' }],
+});
+check('dia flex respeita tolerancia 10 min', diaFlexTol8.extraMin === 0, diaFlexTol8.extraMin);
+
+const diaFlexTol20 = E.calcularDia({
+  data: '2026-10-30', funcionario: {}, horario: horarioDiaFlex,
+  marcacoes: [{ hora: '08:00' }, { hora: '12:00' }, { hora: '13:00' }, { hora: '17:20' }],
+});
+check('dia flex aplica tolerancia e gera extra excedente', diaFlexTol20.extraMin === 10, diaFlexTol20.extraMin);
 
 const periodoDSR = E.calcularPeriodo({
   funcionario: {}, doc: '12345678901', horario, params,

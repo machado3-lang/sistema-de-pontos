@@ -1169,3 +1169,43 @@ Conforme EC 141/2026 e Portaria MTE 2.041/2026 (art. 4º e art. 11, §§ 1º, 4�
   - Espelho mostra a divisão noturna por tipo no rodapé.
 - Testes: viradas normal→feriado e feriado→normal (percentuais e noturno por
   dia), com 86 checks OK e build OK.
+
+---
+
+## 35. Correções do cadastro de horários (22/12/2026)
+
+- **Escala Flexível e Eventual**: o motor passou a respeitar `modo_periodos`
+  (`true` = soma dos períodos; `false` = `carga_diaria`), em vez de sempre
+  priorizar uma `carga_diaria` antiga.
+- **Fixa / Turno Noturno**:
+  - usa os períodos como fonte do previsto; `carga_diaria` só vale para
+    compensação semanal ou quando não há períodos válidos;
+  - **Compensação Semanal** agora é considerada explicitamente pelo motor
+    (jornada = `carga_diaria`, sem períodos fixos para casamento de batidas);
+  - a tela mostra a carga dos períodos no campo somente-leitura e inicializa a
+    carga diária ao ligar a compensação.
+- **Hora Reduzida**: toggle do Turno Noturno passou a ter efeito real
+  (`true` aplica 52:30; `false` usa 60 min / fator 1). Parâmetro
+  `noturno.hora_reduzida_ativa` (padrão `true`) controla os demais tipos.
+- **Fixo/Flex por dia** (`dia.comp` / `diaEscala.comp` / `eventual.comp`):
+  - **Fixo**: mantém a validação por batidas/horários previstos (extra/atraso
+    fora do horário, com as tolerâncias do Art. 58);
+  - **Flex (compensado)**: ignora o casamento por batidas e compara apenas a
+    carga total trabalhada do dia com a carga prevista, respeitando a tolerância
+    diária (10 min no método CLT completo, ou a tolerância simples configurada);
+  - `schedule.js` expõe `compensado: true/false` e `tolerance.js` aplica o
+    cálculo por total quando compensado;
+  - toggles “Fixo/Flex” restaurados na tela para Fixa, Escala Flexível e Eventual.
+- Corrigida também a jornada por exceção (Eventual) recebida como horário
+  completo (`eventual`) na resolução da jornada do dia.
+- **Tolerâncias Art. 58 CLT + Súmula 366/TST** (`tolerance.js`):
+  - desvio > 5 min por batida conta automaticamente;
+  - desvios ≤ 5 min por batida entram na soma diária da coluna e só contam
+    quando a soma de extras (ou de faltas) ultrapassa 10 min;
+  - ausência de marcação gera falta direta (não passa pela tolerância);
+  - marcação/par inesperado fora dos períodos previstos gera extra direto;
+  - batidas são casadas por período previsto mais próximo pela entrada;
+  - dias Flex/compensados não entram no Art. 58 (usam comparação pela carga total);
+  - todos os 21 exemplos dos PDFs do Secullum (Art. 58 e exemplos de cálculo)
+    viraram testes automatizados.
+- Testes do motor: 118 checks OK e build OK.

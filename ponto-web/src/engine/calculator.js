@@ -107,6 +107,7 @@ export function calcularDia({
       params,
       tipoDia,
       data,
+      compensado: jornada.compensado === true,
     });
     // Falta de dia inteiro: sem nenhuma batida em dia previsto.
     if (!temBatidas && previstoMin > 0) tol.faltaMin = previstoMin;
@@ -333,6 +334,7 @@ export function calcularDia({
     tipoDia,
     trabalha: jornada.trabalha,
     motivo: jornada.motivo,
+    compensado: jornada.compensado === true,
     batidas: batidas.map((b) => b.time),
     batidasDetalhadas: batidas,
     batidas_originais: batidasOriginais,

@@ -43,6 +43,7 @@ export const DEFAULT_PARAMS = {
   noturno: {
     ativo: true,
     percentual_adicional: 20,
+    hora_reduzida_ativa: true,
     hora_reduzida_min: 52,
     hora_reduzida_seg: 30,
     inicio: '22:00',

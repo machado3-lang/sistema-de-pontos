@@ -46,6 +46,7 @@ export function aplicarTolerancia({
   previstoMin = 0,
   periodos = [],
   params = {},
+  compensado = false,
 }) {
   const cfg = params?.clt_art58 || {};
   const modo = cfg.metodo || 'clt_completo';
@@ -53,6 +54,25 @@ export function aplicarTolerancia({
   const lista = arredondar(batidas, passo);
   const pares = emparelharBatidas(lista);
   const trabalhadoBruto = somarPares(pares);
+
+  // Compensado (Flex): ignora o casamento por batidas e compara a carga total do dia.
+  if (compensado) {
+    const tolerancia = modo === 'nenhuma' || modo === 'none'
+      ? { tolerancia_entrada_minutos: 0, tolerancia_saida_minutos: 0 }
+      : (modo === 'simples'
+        ? cfg
+        : {
+          tolerancia_entrada_minutos: cfg.limite_diario_minutos ?? 10,
+          tolerancia_saida_minutos: cfg.limite_diario_minutos ?? 10,
+        });
+    const r = diffSimples(trabalhadoBruto, previstoMin, tolerancia, 'compensado');
+    return {
+      trabalhadoBruto,
+      trabalhadoMin: trabalhadoBruto,
+      ...r,
+      pares,
+    };
+  }
 
   if (modo === 'nenhuma' || modo === 'none') {
     const r = diffSimples(trabalhadoBruto, previstoMin, { tolerancia_entrada_minutos: 0, tolerancia_saida_minutos: 0 }, 'nenhuma');
@@ -64,77 +84,124 @@ export function aplicarTolerancia({
     return { trabalhadoBruto, trabalhadoMin: trabalhadoBruto, ...r, pares };
   }
 
-  // CLT Art. 58: 5 min por batida e 10 min diários.
+  // CLT Art. 58 + Súmula 366/TST (mesma lógica dos exemplos Secullum):
+  // - cada batida com desvio > 5 min é contada automaticamente;
+  // - desvios <= 5 min entram na soma diária e só são contados se a soma
+  //   da coluna (extras ou faltas) ultrapassar 10 min;
+  // - ausências de marcação são falta direta, sem tolerância;
+  // - marcações inesperadas (fora dos períodos previstos) são extra direto.
   const limiteBatida = cfg.limite_por_batida_minutos ?? 5;
   const limiteDiario = cfg.limite_diario_minutos ?? 10;
   const janela = cfg.janela_minutos ?? 240;
-  const esperados = (periodos || [])
-    .flatMap((p) => [p.entradaMin, p.saidaMin])
-    .sort((a, b) => a - b);
 
-  // Se houver batida ímpar, a última não entra no cálculo de tolerância.
-  const atuaisBase = lista.length % 2 === 0 ? lista : lista.slice(0, -1);
-  const atuais = atuaisBase.map((b) => b.minutes).sort((a, b) => a - b);
+  const periodosEsperados = (periodos || [])
+    .map((p) => ({ entrada: p.entradaMin, saida: p.saidaMin, usado: false }))
+    .sort((a, b) => a.entrada - b.entrada);
 
-  const usados = new Set();
   const detalhes = [];
-  let extraPendente = 0;
-  let faltaPendente = 0;
-  let toleranciaMin = 0;
+  let extraAuto = 0;
+  let extraTol = 0;
+  let faltaAuto = 0;
+  let faltaTol = 0;
+  let extraDireto = 0;
+  let faltaDireta = 0;
 
-  for (let i = 0; i < esperados.length; i++) {
-    const esperado = esperados[i];
-    const tipoBatida = i % 2 === 0 ? 'entrada' : 'saida';
-    let achado = -1;
+  const registrarDesvio = (tipo, minutos, esperado, atual, tipoBatida) => {
+    if (minutos <= 0) return;
+    const auto = minutos > limiteBatida;
+    detalhes.push({ esperado, atual, tipo, minutos, auto, tipoBatida });
+    if (tipo === 'extra') {
+      if (auto) extraAuto += minutos;
+      else extraTol += minutos;
+    } else if (auto) faltaAuto += minutos;
+    else faltaTol += minutos;
+  };
+
+  // Cada par real é associado ao período previsto mais próximo pela entrada.
+  for (const par of pares) {
+    if (!par.saida) continue; // batida ímpar/incompleta não entra no casamento
+    const entradaAtual = par.entrada.minutes;
+    const saidaAtual = par.saida.minutes;
+
+    let escolhido = -1;
     let menorDiff = Infinity;
-    for (let j = 0; j < atuais.length; j++) {
-      if (usados.has(j)) continue;
-      const diff = Math.abs(atuais[j] - esperado);
+    for (let i = 0; i < periodosEsperados.length; i++) {
+      const p = periodosEsperados[i];
+      if (p.usado) continue;
+      const diff = Math.abs(entradaAtual - p.entrada);
       if (diff < menorDiff) {
         menorDiff = diff;
-        achado = j;
+        escolhido = i;
       }
     }
 
-    if (achado >= 0 && menorDiff <= janela) {
-      usados.add(achado);
-      const atual = atuais[achado];
-      const diff = atual - esperado;
-      const abs = Math.abs(diff);
-      let tipo;
-      if (tipoBatida === 'entrada') tipo = diff < 0 ? 'extra' : 'falta';
-      else tipo = diff > 0 ? 'extra' : 'falta';
+    if (escolhido >= 0 && menorDiff <= janela) {
+      const p = periodosEsperados[escolhido];
+      p.usado = true;
 
-      detalhes.push({ esperado, atual, tipo, minutos: abs, auto: abs > limiteBatida });
-      if (abs <= limiteBatida) {
-        toleranciaMin += abs;
-      } else if (tipo === 'extra') {
-        extraPendente += abs;
-      } else {
-        faltaPendente += abs;
+      // Entrada: antes = extra; depois = falta.
+      const diffEntrada = entradaAtual - p.entrada;
+      if (diffEntrada < 0) {
+        registrarDesvio('extra', Math.abs(diffEntrada), p.entrada, entradaAtual, 'entrada');
+      } else if (diffEntrada > 0) {
+        registrarDesvio('falta', diffEntrada, p.entrada, entradaAtual, 'entrada');
+      }
+
+      // Saída: depois = extra; antes = falta.
+      const diffSaida = saidaAtual - p.saida;
+      if (diffSaida > 0) {
+        registrarDesvio('extra', diffSaida, p.saida, saidaAtual, 'saida');
+      } else if (diffSaida < 0) {
+        registrarDesvio('falta', Math.abs(diffSaida), p.saida, saidaAtual, 'saida');
       }
     } else {
-      const periodoMin = tipoBatida === 'entrada' && i + 1 < esperados.length
-        ? esperados[i + 1] - esperado
-        : (tipoBatida === 'saida' && i - 1 >= 0 ? esperado - esperados[i - 1] : limiteDiario * 6);
-      detalhes.push({ esperado, atual: null, tipo: 'falta', minutos: periodoMin, auto: true, ausente: true });
-      faltaPendente += periodoMin;
+      // Par fora de qualquer período previsto: tempo integralmente extra,
+      // sem passar pelo filtro de tolerância por batida.
+      const minutos = Math.max(0, saidaAtual - entradaAtual);
+      if (minutos > 0) {
+        extraDireto += minutos;
+        detalhes.push({
+          esperado: null,
+          atual: entradaAtual,
+          tipo: 'extra',
+          minutos,
+          auto: true,
+          extra: true,
+        });
+      }
     }
   }
 
-  for (let j = 0; j < atuais.length; j++) {
-    if (!usados.has(j)) {
-      detalhes.push({ esperado: null, atual: atuais[j], tipo: 'extra', minutos: limiteDiario * 6, auto: true, extra: true });
-      extraPendente += limiteDiario * 6;
+  // Períodos previstos sem marcação correspondente = falta direta.
+  for (const p of periodosEsperados) {
+    if (p.usado) continue;
+    const minutos = Math.max(0, p.saida - p.entrada);
+    if (minutos > 0) {
+      faltaDireta += minutos;
+      detalhes.push({
+        esperado: p.entrada,
+        atual: null,
+        tipo: 'falta',
+        minutos,
+        auto: true,
+        ausente: true,
+      });
     }
   }
 
-  let extraMin = 0;
-  let faltaMin = 0;
-  if (extraPendente > limiteDiario) extraMin = extraPendente;
-  else toleranciaMin += extraPendente;
-  if (faltaPendente > limiteDiario) faltaMin = faltaPendente;
-  else toleranciaMin += faltaPendente;
+  // Soma diária: se a coluna (auto + tolerados) passar de 10 min, tudo conta;
+  // se não passar, conta somente o que ultrapassou 5 min por batida.
+  const somaExtras = extraAuto + extraTol;
+  const extraTolerado = somaExtras > limiteDiario ? somaExtras : extraAuto;
+  const absorvidoExtras = somaExtras <= limiteDiario ? extraTol : 0;
+
+  const somaFaltas = faltaAuto + faltaTol;
+  const faltaTolerada = somaFaltas > limiteDiario ? somaFaltas : faltaAuto;
+  const absorvidoFaltas = somaFaltas <= limiteDiario ? faltaTol : 0;
+
+  const extraMin = extraTolerado + extraDireto;
+  const faltaMin = faltaTolerada + faltaDireta;
+  const toleranciaMin = absorvidoExtras + absorvidoFaltas;
 
   return {
     trabalhadoBruto,
@@ -148,8 +215,10 @@ export function aplicarTolerancia({
       modo: 'clt_completo',
       limiteBatida,
       limiteDiario,
-      extraPendente,
-      faltaPendente,
+      extraPendente: somaExtras,
+      faltaPendente: somaFaltas,
+      extraDireto,
+      faltaDireta,
       toleranciaMin: formatMinutes(toleranciaMin),
     },
   };

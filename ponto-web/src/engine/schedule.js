@@ -44,6 +44,11 @@ export function intervaloEntrePeriodos(periodos = []) {
 
 export function normalizarNoturno(paramsNoturno = {}, horario = {}) {
   const pctHorario = Number(horario?.adicional_noturno);
+  // O toggle "Hora Reduzida" do horário controla a redução no Turno Noturno.
+  // Nos demais tipos, vale o padrão dos parâmetros (hora_reduzida_ativa).
+  const reducaoAtiva = horario?.tipo === 'Turno Noturno' && horario?.hora_reduzida === false
+    ? false
+    : paramsNoturno?.hora_reduzida_ativa !== false;
   return {
     ativo: horario?.tipo === 'Turno Noturno'
       || pctHorario > 0
@@ -52,12 +57,12 @@ export function normalizarNoturno(paramsNoturno = {}, horario = {}) {
     inicio: horario?.noturno_inicio || paramsNoturno?.inicio || '22:00',
     fim: horario?.noturno_fim || paramsNoturno?.fim || '05:00',
     percentual: pctHorario > 0 ? pctHorario : (paramsNoturno?.percentual_adicional ?? 20),
-    horaReduzidaMin: paramsNoturno?.hora_reduzida_min ?? 52,
-    horaReduzidaSeg: paramsNoturno?.hora_reduzida_seg ?? 30,
+    horaReduzidaMin: reducaoAtiva ? (paramsNoturno?.hora_reduzida_min ?? 52) : 60,
+    horaReduzidaSeg: reducaoAtiva ? (paramsNoturno?.hora_reduzida_seg ?? 30) : 0,
   };
 }
 
-function resultado({ trabalha, motivo, periodos = [], cargaPrevistaMin, tipo = '', noturno }) {
+function resultado({ trabalha, motivo, periodos = [], cargaPrevistaMin, tipo = '', noturno, compensado = false }) {
   const normalizados = normalizarPeriodos(periodos);
   const carga = cargaPrevistaMin !== undefined
     ? Math.max(0, cargaPrevistaMin)
@@ -70,13 +75,20 @@ function resultado({ trabalha, motivo, periodos = [], cargaPrevistaMin, tipo = '
     cargaPrevistaMin: carga,
     intervaloPrevistoMin: intervaloEntrePeriodos(normalizados),
     noturno,
+    compensado: !!compensado,
   };
 }
 
 function cargaDoDia(dia, periodos) {
   const cargaInformada = toMinutes(dia?.carga_diaria);
-  if (cargaInformada > 0) return cargaInformada;
-  return somarPeriodos(periodos);
+  const soma = somarPeriodos(periodos);
+  // Respeita o modo escolhido na tela:
+  // - modo_periodos === false: usa a carga diária informada;
+  // - modo_periodos === true: usa a soma dos períodos;
+  // - ausente (Fixa): usa os períodos; carga_diaria só como fallback.
+  if (dia?.modo_periodos === false) return cargaInformada > 0 ? cargaInformada : soma;
+  if (soma > 0) return soma;
+  return cargaInformada;
 }
 
 /**
@@ -103,17 +115,27 @@ export function resolverJornadaDoDia({
     || horario?.considerar_feriado_dia_normal === true;
 
   // 1) Jornada específica do dia (override)
-  if (jornadaOverride && (jornadaOverride.periodos?.length || jornadaOverride.carga_diaria)) {
-    if (jornadaOverride.folga || jornadaOverride.tipo === 'Folga') {
+  const override = jornadaOverride?.eventual && !jornadaOverride.periodos && !jornadaOverride.carga_diaria
+    ? jornadaOverride.eventual
+    : jornadaOverride;
+  if (override && (override.periodos?.length || override.carga_diaria)) {
+    if (override.folga || override.tipo === 'Folga') {
       return resultado({ trabalha: false, motivo: 'jornada_folga', tipo: 'Jornada', noturno });
     }
+    const modoPeriodos = override.modo_periodos !== false;
+    const periodos = modoPeriodos ? (override.periodos || []) : [];
+    const normalizados = normalizarPeriodos(override.periodos || []);
+    const carga = modoPeriodos
+      ? (somarPeriodos(normalizados) || toMinutes(override.carga_diaria))
+      : (toMinutes(override.carga_diaria) || somarPeriodos(normalizados));
     return resultado({
       trabalha: true,
       motivo: 'jornada',
       tipo: 'Jornada',
-      periodos: jornadaOverride.periodos || [],
-      cargaPrevistaMin: jornadaOverride.carga_diaria ? toMinutes(jornadaOverride.carga_diaria) : undefined,
+      periodos,
+      cargaPrevistaMin: carga,
       noturno,
+      compensado: override.comp === true || !modoPeriodos,
     });
   }
 
@@ -127,8 +149,12 @@ export function resolverJornadaDoDia({
   // 2) Eventual (jornada avulsa)
   if (horario.tipo === 'Eventual') {
     const ev = horario.eventual || {};
-    const periodos = ev.periodos || [];
-    const carga = ev.carga_diaria ? toMinutes(ev.carga_diaria) : undefined;
+    const modoPeriodos = ev.modo_periodos !== false;
+    const periodos = modoPeriodos ? (ev.periodos || []) : [];
+    const normalizados = normalizarPeriodos(ev.periodos || []);
+    const carga = modoPeriodos
+      ? (somarPeriodos(normalizados) || toMinutes(ev.carga_diaria))
+      : (toMinutes(ev.carga_diaria) || somarPeriodos(normalizados));
     return resultado({
       trabalha: true,
       motivo: 'eventual',
@@ -136,6 +162,7 @@ export function resolverJornadaDoDia({
       periodos,
       cargaPrevistaMin: carga,
       noturno,
+      compensado: !modoPeriodos || ev.comp === true,
     });
   }
 
@@ -157,14 +184,20 @@ export function resolverJornadaDoDia({
     if (!diaEscala || diaEscala.tipo !== 'Trabalho') {
       return resultado({ trabalha: false, motivo: 'escala_folga', tipo: horario.tipo, noturno });
     }
-    const periodos = diaEscala.periodos || [];
+    const modoPeriodos = diaEscala.modo_periodos !== false;
+    const periodos = modoPeriodos ? (diaEscala.periodos || []) : [];
+    const normalizados = normalizarPeriodos(diaEscala.periodos || []);
+    const carga = modoPeriodos
+      ? (somarPeriodos(normalizados) || toMinutes(diaEscala.carga_diaria))
+      : (toMinutes(diaEscala.carga_diaria) || somarPeriodos(normalizados));
     return resultado({
       trabalha: true,
       motivo: 'escala',
       tipo: horario.tipo,
       periodos,
-      cargaPrevistaMin: cargaDoDia(diaEscala, normalizarPeriodos(periodos)),
+      cargaPrevistaMin: carga,
       noturno,
+      compensado: !modoPeriodos || diaEscala.comp === true,
     });
   }
 
@@ -177,14 +210,20 @@ export function resolverJornadaDoDia({
     if (!item || item.tipo === 'Folga') {
       return resultado({ trabalha: false, motivo: 'escala_mensal_folga', tipo: horario.tipo, noturno });
     }
-    const periodos = item.periodos || [];
+    const modoPeriodos = item.modo_periodos !== false;
+    const periodos = modoPeriodos ? (item.periodos || []) : [];
+    const normalizados = normalizarPeriodos(item.periodos || []);
+    const carga = modoPeriodos
+      ? (somarPeriodos(normalizados) || toMinutes(item.carga_diaria))
+      : (toMinutes(item.carga_diaria) || somarPeriodos(normalizados));
     return resultado({
       trabalha: true,
       motivo: 'escala_mensal',
       tipo: horario.tipo,
       periodos,
-      cargaPrevistaMin: cargaDoDia(item, normalizarPeriodos(periodos)),
+      cargaPrevistaMin: carga,
       noturno,
+      compensado: !modoPeriodos || item.comp === true,
     });
   }
 
@@ -196,13 +235,35 @@ export function resolverJornadaDoDia({
   if (feriado && !trabalhaFeriado) {
     return resultado({ trabalha: false, motivo: 'feriado', tipo: horario.tipo, noturno });
   }
+
+  // Compensação semanal: vale a carga diária informada, sem períodos fixos.
+  if (horario.compensacao_semanal === true) {
+    const carga = toMinutes(dia.carga_diaria);
+    if (carga > 0) {
+      return resultado({
+        trabalha: true,
+        motivo: 'fixa',
+        tipo: horario.tipo,
+        periodos: [],
+        cargaPrevistaMin: carga,
+        noturno,
+        compensado: true,
+      });
+    }
+  }
+
   const periodos = dia.periodos || [];
+  const normalizados = normalizarPeriodos(periodos);
+  const carga = cargaDoDia(dia, normalizados);
+  // Sem períodos válidos (ex.: só carga diária cadastrada): usa apenas a carga.
+  const periodosValidos = normalizados.length > 0 ? periodos : [];
   return resultado({
     trabalha: true,
     motivo: 'fixa',
     tipo: horario.tipo,
-    periodos,
-    cargaPrevistaMin: cargaDoDia(dia, normalizarPeriodos(periodos)),
+    periodos: periodosValidos,
+    cargaPrevistaMin: carga,
     noturno,
+    compensado: dia.comp === true,
   });
 }
